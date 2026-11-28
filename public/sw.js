@@ -1,17 +1,19 @@
 // Service worker: האפליקציה עובדת גם בלי אינטרנט אחרי הביקור הראשון.
 // בכל שינוי בקבצים — העלו את מספר הגרסה כדי שהמשתמשים יקבלו את העדכון.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `gta6-money-map-${VERSION}`;
+// נתיבים יחסיים — עובד גם בתת-תיקייה של GitHub Pages
 const CORE = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/maskable-512.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/favicon-48.png'
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/maskable-512.png',
+  'icons/apple-touch-icon.png',
+  'icons/favicon-48.png'
 ];
+const INDEX = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -34,8 +36,8 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
-        .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/index.html', copy)); return res; })
-        .catch(() => caches.match('/index.html'))
+        .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(INDEX, copy)); return res; })
+        .catch(() => caches.match(INDEX))
     );
     return;
   }

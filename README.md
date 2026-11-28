@@ -7,52 +7,31 @@
 - שומרת בדפדפן את הפרק שנבחר ואת הנקודות שסומנו כ"לקחתי"
 - בלי שלב build: קבצים סטטיים בתיקיית `public/`
 
+**כתובת:** https://oranpa-code.github.io/gta6-money-map/
+
 ## מבנה
 
 ```
-public/
+public/                  כל האתר (מתפרסם כמו שהוא)
   index.html             האפליקציה כולה (HTML + CSS + JS)
   manifest.webmanifest   הגדרות ההתקנה
   sw.js                  Service worker לעבודה לא מקוונת
   icons/                 אייקונים
-firebase.json            הגדרות Firebase Hosting
-.firebaserc              מזהה פרויקט Firebase
-.github/workflows/       פריסה אוטומטית מגיטהאב
+.github/workflows/pages.yml   פריסה אוטומטית ל-GitHub Pages
+firebase.json, .firebaserc    לא בשימוש — למקרה שתרצו לעבור ל-Firebase Hosting
 ```
 
-## הקמה ראשונה (פעם אחת, כ-10 דקות)
+## הקמה (פעם אחת)
+בריפו: **Settings ← Pages ← Build and deployment ← Source: GitHub Actions**.
 
-### 1. פרויקט Firebase
-1. היכנסו ל-https://console.firebase.google.com ← **Add project**. רשמו את ה-**Project ID**.
-2. בתפריט: **Build ← Hosting ← Get started** (אפשר לדלג על שלבי ההתקנה שהוא מציג).
-3. החליפו ב-`.firebaserc` את `YOUR-FIREBASE-PROJECT-ID` במזהה הפרויקט.
-
-### 2. מפתח שירות לגיטהאב
-1. ב-Firebase: ⚙️ **Project settings ← Service accounts ← Generate new private key**. יורד קובץ JSON.
-2. בריפו בגיטהאב: **Settings ← Secrets and variables ← Actions**:
-   - לשונית **Secrets** ← **New repository secret**: שם `FIREBASE_SERVICE_ACCOUNT`, ערך — כל התוכן של קובץ ה-JSON.
-   - לשונית **Variables** ← **New repository variable**: שם `FIREBASE_PROJECT_ID`, ערך — מזהה הפרויקט.
-3. מחקו את קובץ ה-JSON מהמחשב. **לעולם אל תעלו אותו לריפו.**
-
-> אם הפריסה נכשלת על הרשאות: ב-Google Cloud Console ← IAM, ודאו שלחשבון השירות יש את התפקיד **Firebase Hosting Admin**.
-
-### 3. פריסה
-כל `push` ל-`main` מעלה את האתר אוטומטית ל-`https://<project-id>.web.app`.
-כל Pull Request מקבל קישור תצוגה מקדימה זמני (7 ימים).
-
-## פריסה ידנית (בלי גיטהאב)
-```bash
-npm install -g firebase-tools
-firebase login
-firebase deploy --only hosting
-```
+מאותו רגע כל `push` ל-`main` מעדכן את האתר תוך כדקה (לשונית **Actions** מראה את ההתקדמות).
 
 ## הרצה מקומית
 ```bash
 npx serve public
-# או
-firebase emulators:start --only hosting
 ```
+
+> כל הנתיבים באפליקציה יחסיים, כך שהיא עובדת גם בתת-תיקייה (`/gta6-money-map/`) וגם בשורש של דומיין.
 
 ## עדכון התוכן
 - הנקודות נמצאות במערך `P` בתוך `public/index.html`. לכל נקודה: `prep` (הכנה), `go` (דרך), `dodo` (בשטח), `out` (יציאה ומכירה), `ch` (פרק), `x`/`y` (מיקום על המפה, 0–1000).

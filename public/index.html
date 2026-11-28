@@ -9,9 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="כסף GTA 6">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>מפת הכסף של GTA 6</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
@@ -99,7 +99,7 @@ td.num{white-space:nowrap;direction:ltr;text-align:end;font-weight:700}
 </head>
 <body>
 <header class="band" style="padding-bottom:0"><div class="wrap">
-  <div class="appbar"><span class="brand"><img src="/icons/icon-192.png" alt="">כסף GTA 6 <span class="offline" id="off">מצב לא מקוון</span></span><button class="chip" id="install">התקנת האפליקציה</button></div>
+  <div class="appbar"><span class="brand"><img src="icons/icon-192.png" alt="">כסף GTA 6 <span class="offline" id="off">מצב לא מקוון</span></span><button class="chip" id="install">התקנת האפליקציה</button></div>
   <h1>מפת הכסף של Leonida: כל מקום ששווה 5,000$ ומעלה</h1>
   <p>14 מחבואים ומבצעי כנופיות, 8 כספות בנק וגליץ' השכפול — לפי מדריכים שפורסמו מאז ההשקה ב-19 בנובמבר. בחרו את הפרק שבו אתם נמצאים, ולחצו על נקודה לקבלת מדריך מלא שלב אחרי שלב. גודל הנקודה משקף את הסכום.</p>
   <div class="controls" id="cats"></div>
@@ -336,7 +336,7 @@ addEventListener('appinstalled',()=>{ib.classList.remove('show');toast('האפל
 const off=document.getElementById('off');const net=()=>off.classList.toggle('show',!navigator.onLine);addEventListener('online',net);addEventListener('offline',net);net();
 // Service worker + הודעת עדכון
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
-  addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').then(reg=>{
+  addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').then(reg=>{
     reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)toast('יש גרסה חדשה של המפה.','רענון',()=>location.reload())})});
   }).catch(()=>{})});
 }
