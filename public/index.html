@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="מפה אינטראקטיבית של כל מקום ששווה 5,000$ ומעלה ב-GTA 6, עם מדריך שלב אחרי שלב">
+<meta name="theme-color" content="#2a9bab">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="כסף GTA 6">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<title>מפת הכסף של GTA 6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: מדריך שטח של צייד אוצרות — ישיר, מעשי, עם קצת חום של שקיעה בפלורידה
+   IDEA: מפת תיירים מקופלת של Leonida שמישהו סימן עליה בטוש ורוד
+   PICTURE: מפה סכמטית גדולה, נקודות בגודל לפי הסכום, לחיצה פותחת כרטיס הוראות
+   COLOUR and TYPE: ים טורקיז, יבשה חולית, ורוד-שקיעה כמדגיש; Secular One לכותרות, Rubik לגוף
+   LAYOUT: כותרת קצרה, סינון, מפה + כרטיס צד (מתחת למפה בטלפון), אחר כך רשימה וכללי זהב */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8ee,#0f1d22);--ink:light-dark(#1d2528,#f3ece2);--mute:light-dark(#5d6669,#a9b4b6);
+--sea:light-dark(#2a9bab,#0e4f5a);--sea2:light-dark(#57bccb,#136572);--land:light-dark(#f4d6a0,#3c4a3a);--land2:light-dark(#e6bf7c,#2f3c2e);
+--swamp:light-dark(#b8c98a,#2c4a33);--city:light-dark(#f0a48a,#6a3b3d);
+--card:light-dark(#ffffff,#172a30);--line:light-dark(#ead9c0,#2a3f45);
+--pink:#ff3d7f;--stash:#ff3d7f;--gang:#ff8a1f;--bank:#1fb26b;--car:#7a5cff;--glitch:#00a3ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Secular One",Rubik,sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.appbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.appbar .brand{display:flex;align-items:center;gap:8px;font-weight:700}.appbar .brand img{width:32px;height:32px;border-radius:8px}
+#install{display:none}#install.show{display:inline-flex}
+.toast{position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;display:none;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 8px 24px #0005;max-width:560px;margin:0 auto}
+.toast.show{display:flex}.toast button{font:inherit;min-height:40px;border:0;border-radius:10px;padding:0 14px;background:var(--pink);color:#fff;cursor:pointer}
+.toast .x{background:transparent;color:inherit;border:1.5px solid currentColor}
+.offline{font-size:13px;background:#ffb400;color:#1d2528;border-radius:999px;padding:3px 10px;display:none}.offline.show{display:inline-block}
+.wrap{max-width:1240px;margin:0 auto}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+.chip{font:inherit;font-size:15px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+.chbar{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:10px 12px}.chl{font-family:'Secular One';font-size:19px}#chs .chip{min-width:44px;justify-content:center}#chs .chip[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}.chnote{font-size:15px;margin-top:8px;color:var(--mute)}.chnote b{color:var(--ink)}
+.panel h4{display:flex;gap:8px;align-items:center}.panel h4 i{font-style:normal;background:var(--ink);color:var(--bg);border-radius:999px;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px}
+.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;margin-top:16px}
+.mapbox{position:relative;border-radius:20px;overflow:hidden;background:var(--sea);aspect-ratio:1/1;max-height:78vh;width:100%;box-shadow:0 10px 30px -18px #0008}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.zoom{position:absolute;top:10px;inset-inline-start:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:#ffffffe6;color:#1d2528;cursor:pointer;box-shadow:0 2px 8px #0003}
+.zoom button[aria-pressed=true]{background:var(--pink);color:#fff}
+.legend-note{position:absolute;bottom:8px;inset-inline-end:10px;font-size:13px;color:#fff;background:#0007;padding:3px 9px;border-radius:8px}
+.mk{cursor:pointer}.mk circle.b{stroke:#fff;stroke-width:3;transition:r .2s}
+.mk:hover circle.b,.mk.sel circle.b{stroke:#1d2528;stroke-width:4}
+.mk.done{opacity:.45}
+.mk text{font:700 15px Rubik,sans-serif;fill:#fff;pointer-events:none}
+.rlabel{font:500 20px "Secular One",Rubik;fill:light-dark(#6b4d22,#d9caa8);opacity:.85;pointer-events:none}
+.pulse{animation:p 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes p{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(2.2)}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}}
+.panel{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:20px;align-self:start;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.panel .empty{color:var(--mute)}
+.amt{font-family:"Secular One";font-size:clamp(30px,4vw,40px);color:var(--pink);line-height:1;white-space:nowrap;unicode-bidi:plaintext;display:inline-block}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.tag{font-size:13px;padding:3px 10px;border-radius:999px;background:light-dark(#f6ead6,#22383e);white-space:nowrap}
+.panel h3{font-size:24px;margin:8px 0 2px}
+.panel h4{margin:16px 0 6px;font-size:16px}
+.panel ol{margin:0;padding-inline-start:22px}.panel li{margin-bottom:6px}
+.code{font-family:ui-monospace,monospace;background:var(--ink);color:var(--bg);padding:1px 7px;border-radius:6px;direction:ltr;display:inline-block;white-space:nowrap}
+.warn{background:light-dark(#fff0d6,#3a2d14);border-radius:12px;padding:10px 12px;font-size:15px;margin-top:12px}
+.src{font-size:13px;color:var(--mute);margin-top:14px}.src a{color:inherit}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{font:inherit;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--pink);color:#fff;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.row{display:flex;gap:12px;align-items:center;text-align:start;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;min-height:64px}
+.row .n{font-weight:700}.row small{display:block;color:var(--mute);font-size:13px}
+.row .v{margin-inline-start:auto;font-weight:700;white-space:nowrap;unicode-bidi:plaintext}
+.row.done{opacity:.5}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rule{background:var(--card);border-radius:16px;padding:16px;border:1.5px solid var(--line)}
+.rule b{display:block;font-family:"Secular One";font-weight:400;font-size:19px;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+td.num{white-space:nowrap;direction:ltr;text-align:end;font-weight:700}
+.foot{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.panel{position:static;max-height:none}.mapbox{max-height:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--mute)}.mk text{font-size:18px}.zoom{flex-direction:row;flex-wrap:wrap;inset-inline-end:10px}.zoom button{min-height:36px;font-size:13px;padding:0 9px}.rlabel{font-size:26px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+  <div class="appbar"><span class="brand"><img src="/icons/icon-192.png" alt="">כסף GTA 6 <span class="offline" id="off">מצב לא מקוון</span></span><button class="chip" id="install">התקנת האפליקציה</button></div>
+  <h1>מפת הכסף של Leonida: כל מקום ששווה 5,000$ ומעלה</h1>
+  <p>14 מחבואים ומבצעי כנופיות, 8 כספות בנק וגליץ' השכפול — לפי מדריכים שפורסמו מאז ההשקה ב-19 בנובמבר. בחרו את הפרק שבו אתם נמצאים, ולחצו על נקודה לקבלת מדריך מלא שלב אחרי שלב. גודל הנקודה משקף את הסכום.</p>
+  <div class="controls" id="cats"></div>
+  <div class="chbar"><span class="chl">באיזה פרק אתם?</span><div class="controls" id="chs" style="margin:0"></div></div>
+  <div class="chnote" id="chnote"></div>
+  <div class="controls">
+    <button class="chip" id="hideDone" aria-pressed="false">הסתר מה שכבר לקחתי</button>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="stage">
+    <div class="mapbox" id="mapbox">
+      <div class="zoom" id="zoom"></div>
+      <svg id="map" viewBox="0 0 1000 1000" role="img" aria-label="מפה סכמטית של Leonida עם נקודות כסף"></svg>
+      <span class="legend-note">מפה סכמטית, המיקומים בקירוב</span>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <h2 style="margin-top:34px">כל הנקודות לפי סכום</h2>
+  <div class="list" id="list"></div>
+
+  <h2 style="margin-top:34px">כסף גדול שאין לו נקודה קבועה</h2>
+  <table class="stack"><thead><tr><th>שיטה</th><th>נפתח</th><th>מה עושים</th><th>סכום</th></tr></thead><tbody id="extra"></tbody></table>
+
+  <h2 style="margin-top:34px">חמשת כללי הזהב</h2>
+  <div class="rules">
+    <div class="rule"><b>פרק 1 נמחק</b>בסוף פרק 1 מזומן, חשבון BuckMe והמחבוא בבית של ג'ייסון נמחקים. רק Family Savings עובר הלאה — העבירו לשם לפני שמתקדמים.</div>
+    <div class="rule"><b>שטרות מסומנים ≠ כסף</b>תיקי Stash ושטרות מסומנים צריך למכור אצל Fence (למשל Brian's Lockup). שטרות מבנק דורשים Dye Pack Jammer מ-Credit Check.</div>
+    <div class="rule"><b>תקרת 20,000$ בכיס</b>כל דמות מחזיקה עד 20,000$ מזומן. מה שמעבר לזה — להפקיד ב-BuckMe.</div>
+    <div class="rule"><b>מוות או מעצר = הפסד</b>מזומן שעל ג'ייסון או לוסיה הולך לאיבוד אם הם נעצרים או מתים. הפקידו בכספומט או בכספת הבית.</div>
+    <div class="rule"><b>כנופיות חוזרות</b>מבצע כנופיה מתמלא מחדש אחרי זמן המתנה, כך שאפשר לשדוד אותו שוב. שוד אחד מכל כנופיה = גביע Pest Control.</div>
+  </div>
+  <p class="foot" style="margin-top:20px">הסכומים מגיעים ממדריכי שחקנים (Beebom, GamesFuze, Detonated, MetaForge, GamerFuzion ואחרים) ומשתנים בין מדריכים ועדכונים. המפה מצוירת מחדש ואינה המפה הרשמית של Rockstar. ההתקדמות שסימנתם נשמרת רק בדפדפן הזה.</p>
+</div></main>
+
+<script>
+{
+const CAT={stash:{n:'מחבוא / כספת',c:'var(--stash)'},gang:{n:'מבצע כנופיה',c:'var(--gang)'},bank:{n:'כספת בנק',c:'var(--bank)'},car:{n:'רכב למכירה',c:'var(--car)'},glitch:{n:'גליץ\' כסף',c:'var(--glitch)'}};
+const S={beebom:['Beebom','https://beebom.com/gta-6-best-money-spots/'],fuze:['GamesFuze','https://gamesfuze.com/locations/gta-6-secret-gun-and-10000-loot-crab-location-safe-codes/'],det:['Detonated','https://detonated.com/gta-6-best-loot-cash-locations/'],scoop:['GTA Scoop – קודים','https://gtascoop.com/guides/gta-6-safe-codes/'],meta:['MetaForge','https://metaforge.app/gta-6/gta-6-bank-robbery-locations-every-bank-job-and-vault'],col:['GTA6 Collectibles Map','https://gta6collectiblesmap.com/articles/gta-6-hidden-money-locations'],lad:['LADbible','https://www.ladbible.com/entertainment/gaming/gta-6-infinite-money-glitch-jason-994211-20261121'],ins:['Insider Gaming','https://insider-gaming.com/gta-6-early-game-locations-make-money/'],gr:['Game Rant','https://gamerant.com/gta-6-unlimited-money-glitch-stash-bag-duplication-grand-theft-auto-6/'],insg:['Insider Gaming – גליץ\'','https://insider-gaming.com/how-to-gta-6-money-glitch-stash-bag-duplication/'],vgt:['VGTimes','https://vgtimes.com/gaming-news/176027-gta-6-stash-bag-glitch-is-called-its-best-infinite-money-exploit.html'],stealth:['StealthyGaming','https://stealthygaming.com/gta-6-money-glitch/'],retro:['RetroBroker','https://retrobroker.com/en-US/us/blog/gta-6-teddy-bear-van-money-glitch-guide'],house:['gta6.house – Vice City','https://gta6.house/library/locations/vice-city'],contacts:['Promptowy – Fences','https://promptowy.com/en/gta-6/gta-6-fences/']};
+
+/* איפה מוכרים, לפי פרק */
+const FENCE='<b>איפה מוכרים:</b> פרק 1 — Brian\'s Lockup (התשלום מגיע לתיבת הדואר למחרת). פרק 2 — Dunk ב-Port Gellhorn (נפתח אחרי המשימה Slam Dunk). מפרק 3 — Tyrone ב-La Perle משלם הכי טוב על סמים, ו-Yasmani ב-Little Cuba על תכשיטים ושטרות.';
+const BANKIT='<b>אחרי המכירה:</b> הפקידו מיד בכספומט או ב-BuckMe. מזומן בכיס הולך לאיבוד במוות או במעצר, ויש תקרה של 20,000$ בכיס.';
+const PREP_GANG=['מלאו חיים ושריון (Body Armor) עד הסוף, וקחו נשק אוטומטי עם הרבה תחמושת. מרובה ציד או רובה סער — כל מה שיש.','שמרו את המשחק (Save) לפני שאתם יוצאים. אם משהו משתבש — טוענים מחדש.','הגיעו ברכב עם תא מטען גדול (ואן או טנדר) — תיקי Stash נכנסים לתא המטען ולא צריך לסחוב אותם.','עצרו כ-100 מטר לפני המתחם ומעבר לפינה, כדי שהשומרים לא יזהו את הרכב.'];
+const gangDo=(g,x)=>['התקרבו כשאתם כפופים (Crouch) והשתמשו במצב Focus (L3+R3 / לחיצה על שני הסטיקים) כדי לראות שומרים דרך קירות.',`חסלו את אנשי ${g} אחד-אחד מאחורי מחסה. אם נשמעת אזעקה — הישארו במקום מוגן ותנו להם לבוא אליכם.`,...x,'לפני שעוזבים, עברו על כל חדר: תיקי Stash, לבני סמים ומזומן על שולחנות מסומנים בסמל לבן כשמתקרבים.'];
+const gangOut=['העמיסו את כל התיקים לתא המטען של הרכב (עמדו מאחוריו ולחצו על הפקודה Stow).','צאו מהאזור. אם יש כוכבים — נסו להתרחק מהמעגל הכחול במפה הקטנה ולהתחבא עד שהוא נעלם.',FENCE,BANKIT,'המבצע מתמלא מחדש אחרי זמן — אפשר לחזור לשדוד אותו שוב בעוד כמה ימים במשחק.'];
+
+const P=[
+{id:'glitch',cat:'glitch',ch:1,x:700,y:700,min:130000,max:138600,each:1,name:'גליץ\' שכפול תיקי Stash',area:'עובד בכל מקום — הכי נוח ליד מחסן הדובונים',risk:'אפס בתוך המשחק, אבל עלול להיחסם בעדכון',
+ how:'זה הגליץ\' מהסרטון ששלחת. מפילים תיק Stash כשהדמות כפופה, ואז מרימים אותו שוב בלי להזיז את הדמות. כל הרמה מוסיפה לתיק שוב את הערך המקורי שלו. אחרי בערך 8–12 הרמות התיק מגיע לתקרה של כ-130,000–138,600$, ואז מוכרים ומתחילים עם תיק חדש. הוא מתועד בכמה אתרים בלתי תלויים, ונכון לעכשיו לא דווח שנחסם.',
+ prep:['השיגו לפחות תיק Stash אחד שיש בו משהו: שטרות מסומנים, סמים או תכשיטים. ככל שהערך ההתחלתי גבוה יותר, כל הרמה מוסיפה יותר.','המקור הנוח ביותר: מחסן הדובונים (Apollo Aggregates) ליד Hamlet. יש שם תיקים וקוקאין, ואין אויבים חיים.','חנו ואן ממש ליד. בסרטון התיקים נאספים לתא המטען של ואן, ויש בו מקום ל-10 תיקים.','צאו לשטח פתוח ושטוח, בלי קירות ובלי מכוניות מסביב. כך הפקודה להרים את התיק תקפוץ בקלות.'],
+ go:['מכל מקום — אין נקודה קבועה. אם אתם במחסן הדובונים, פשוט צאו לחצר החצץ שלו.'],
+ dodo:['קחו ביד תיק אחד או שניים (דמות יכולה לסחוב שני תיקים).','היכנסו לכפיפה (Crouch).','מעכשיו אל תיגעו בסטיק השמאלי בכלל. זה כל הסוד: אם הדמות זזה אפילו קצת, הגליץ\' לא עובד.','פתחו את גלגל הנשקים: L1 (פלייסטיישן) / LB (אקס-בוקס).','עברו ללשונית Items עם R1 / RB.','עמדו עם הסמן על תיק ה-Stash והחזיקו עיגול / B — התיק נופל לרצפה.','סובבו רק את המצלמה עם הסטיק הימני עד שמופיעה הפקודה להרים את התיק.','הרימו את התיק. הסכום בו קופץ (בסרטון: מ-9,600$ ל-36,000$).','חזרו על הסבב — גלגל נשקים, הפלה, סיבוב מצלמה, הרמה — עד שהסכום מפסיק לעלות. בדרך כלל זה קורה אחרי 8–12 פעמים, סביב 130,000–138,600$.','עם שני תיקים: הפילו את שניהם לפי הסדר והרימו את שניהם. שניהם יוכפלו.','טריק מהסרטון: הניחו את התיקים המלאים בוואן, וחזרו עם תיק מלא אחד ותיק ריק אחד. כשמבצעים את הגליץ\', גם התיק הריק מתמלא מיד עד התקרה.'],
+ out:['שמרו את המשחק אחרי כל כמה תיקים מלאים.',FENCE,'בפרק 1 כל הכסף נמחק בסוף הפרק, חוץ מ-Family Savings. העבירו לשם מיד, או חכו לעשות את הגליץ\' בפרק 2 ואילך.',BANKIT],
+ warn:'Rockstar לא הגיבה. אתרים כמו Insider Gaming ו-gta6track מעריכים שהגליץ\' ייחסם בעדכון הבא. מדובר במצב סיפור בלבד, בלי סיכון לחשבון אונליין. אבל ייתכן שגביעים והישגים לא ירגישו "הוגנים" — שווה לשמור קובץ שמירה נפרד לפני.',src:['gr','insg','vgt']},
+
+{id:'warehouse',cat:'stash',ch:1,x:640,y:735,min:13000,max:20000,bonus:6000,name:'מחסן הדובונים (Apollo Aggregates)',area:'South Vice-Dale County, ליד Hamlet',risk:'נמוך — רוב האויבים כבר מתים',
+ how:'מבנה אדום בתוך גדר, עם שתי ואנים מצוירות בדובונים: אחת בחצר החצץ ואחת בפנים. הוא נמצא כחמישה ק"מ מהבית של ג\'ייסון. ברוב הביקורים חברי הכנופיה כבר מתים, ונשאר רק לאסוף.',
+ prep:['שמרו את המשחק.','קחו ואן או טנדר. השלל כאן ממלא כמה תיקים, ושני תיקים זה כל מה שהדמות סוחבת.','אין צורך בנשק כבד, אבל קחו אקדח ליתר ביטחון.'],
+ go:['מהבית של ג\'ייסון סעו כחמישה ק"מ לכיוון Hamlet (חלק מהמדריכים כותבים צפונה, חלק דרומה — חפשו את המבנה האדום עם הגדר בתוך South Vice-Dale County).','חפשו מבנה אדום גדול מגודר, עם ואן מצויר בדובונים שחונה בחצר החצץ. אין לו סמל במפה של המשחק.','חנו את הרכב בחצר, עם הגב לכניסה, כדי שיהיה קל להעמיס.'],
+ dodo:['בתיבת הכלים הצהובה שבחוץ יש משקפי שמש לג\'ייסון.','היכנסו. מימין לכניסה, על הרצפה, יש תת-מקלע Type 9.','חפשו את הגופות ברחבי האולם הראשי. ליד אחת מהן יש רובה סער Duke 556.','על השולחן באולם הראשי יש תיק Stash עם שטרות מסומנים. קחו אותו.','בוואן הדובונים שבפנים יש 3 חבילות קוקאין, כ-1,200$ כל אחת. אספו אותן לתיק.','במשרד המואר מלא בדובונים: קוקאין על השולחנות ואקדח Kalinga 50.','קחו 100$ מהקופה.','במשרד הצדדי יש כספת עם מזומן, קוקאין וקלף אספנות Leroy Rook. אל תמכרו אותו לFence!','פתחו את התריס האחורי. מאחוריו ואן דובונים נוסף עם עוד קוקאין.'],
+ out:['העמיסו את כל התיקים לרכב (Stow מאחורי תא המטען).','קלף Leroy Rook: סעו ל-Hamlet Pawn (חנות משכון) ומכרו אותו בכ-6,000$.',FENCE,BANKIT],
+ warn:'גליץ\' ידוע במקום, שעדיין עובד אחרי עדכון 01.002.002: ממלאים תיקים בתא המטען, שומרים, טוענים את השמירה, מוכרים — והקוקאין במחסן חוזר. לפי דיווחים זה 8,000–10,000$ לסבב של 5–10 דקות. Rockstar לא אישרה את זה.',src:['beebom','ins','col','retro','stealth','lad']},
+
+{id:'crab',cat:'stash',ch:1,x:440,y:790,min:11070,max:11070,name:'מוצב מחקר הסרטנים',area:'דרום-מערב Pelican Valley, Grassrivers',risk:'נמוך — רק סצנה עם סרטן ענק',
+ how:'מתחם מבודד בביצה עם כמה מבנים, צפונית ל-Leonida Keys. כדי להגיע לכסף פותרים חידה של סיסמה ושני קודים. התגמול: בערך 1,070$ במזומן, תיק עם 10,000$ בשטרות מסומנים ותת-מקלע ייחודי.',
+ prep:['תצטרכו סירה (או מטוס). בביצה אין דרך נוחה ברכב.','שמרו את המשחק לפני הסצנה עם הסרטן.'],
+ go:['פתחו את המפה וחפשו את הביצות של Pelican Valley בדרום-מערב Grassrivers, ממש מעל שרשרת האיים של ה-Keys.','קחו סירה מאחד הרציפים בצפון ה-Keys ושוטו צפונה-מערבה בתעלות.','חפשו קבוצה של מבנים מבודדים ליד המים, עם מזח ובית סירות בקצה. עגנו ליד המזח.'],
+ dodo:['הקיפו את המבנה הראשי מבחוץ. על הקיר הצדדי יש מתג חשמל — הפעילו אותו. זה מדליק את המחשב שבפנים.','היכנסו לחדר הצדדי, חדר השינה. הסתכלו על קרשי הרצפה העשויים עץ: כתובות שם כמה מילים, וכולן מחוקות חוץ מאחת — <span class="code">CLEAVES</span>.','חזרו לחדר הראשי ופתחו את המחשב שליד הכספת. בחרו CLEAVES. באחד הפתקים כתוב "SAFE CODE = DOUBLE SUCCESS" (קוד הכספת = פעמיים ההצלחה).','לכו למבנה הקטן של הניסויים. על שולחן העבודה, ליד מיכל הסרטנים הגדול, יש לוח עם רשימת דגימות. הניסוי המוצלח הוא 0036. פעמיים 0036 זה <span class="code">0072</span>.','חזרו לכספת והקישו 0072. בפנים: כ-1,070$ ופתק עם קוד שני.','סרטן ענק מוטנט יתקוף את ג\'ייסון. זו סצנה קצרה — לחצו על הכפתורים שמופיעים על המסך כדי להדוף אותו.','צאו מהמבנה הראשי ולכו על המזח עד בית הסירות הנעול בקצה. הקישו <span class="code">0212</span>.','ליד גופת החוקר: תת-מקלע Crabshack VF5, גרסה ייחודית שנשארת איתכם גם אחרי מוות. לידו תיק Stash עם 10,000$ בשטרות מסומנים.'],
+ out:['יש שם אופנוע ים (Jet Ski) — אפשר לצאת איתו.','אין לכם עדיין גישה ל-Fence? השאירו את התיק במקום וחזרו אליו אחר כך.',FENCE,BANKIT],src:['fuze','col']},
+
+{id:'rainy',cat:'stash',ch:3,x:600,y:830,min:5000,max:5000,name:'קרן "Rainy Day Fund"',area:'הבית של ג\'ייסון',risk:'אפסי',
+ how:'מעטפה מוסתרת מתחת לקרשי הרצפה בבית של ג\'ייסון. אפשר להיכנס שוב לבית סביב המשימה Top Billing בפרק 3.',
+ prep:['התקדמו בעלילה עד פרק 3, בערך עד המשימה Top Billing.'],
+ go:['סעו לבית של ג\'ייסון באזור Key Lento / Hamlet (סמל הבית במפה).'],
+ dodo:['היכנסו לחדר השינה.','עמדו ליד המיטה והפעילו מצב Focus (L3+R3) — קרשי רצפה רופפים יידלקו.','הרימו את הקרש וקחו את המעטפה "Rainy Day Fund" עם 5,000$. גם ג\'ייסון וגם לוסיה יכולים לקחת אותה.'],
+ out:[BANKIT],warn:'רק מקור אחד דיווח על זה. ייתכן שהסכום או התזמון שונים אצלכם. המחבוא של ג\'ייסון מפרק 1 כבר לא יהיה שם.',src:['col']},
+
+{id:'brooks',cat:'gang',ch:2,x:185,y:165,min:10000,max:10000,plus:1,name:'Brooks Boatworks',area:'צפון Port Gellhorn',risk:'גבוה',
+ how:'מתחם של כנופיית Kolt & Associates. כדאי להתחיל ממנו: על קיר באחד המבנים יש מפה עם הקודים של שתי הכספות האחרות בעיר.',
+ prep:PREP_GANG,go:['Port Gellhorn נמצאת בצפון-מערב Leonida. מה-Keys הנסיעה צפונה ארוכה, אז אפשר גם לקחת מטוס או מסוק אם יש לכם.','Brooks Boatworks נמצא בצפון העיר, על קו המים: מחסן גדול ולידו מבנה נוסף ממזרח.'],
+ dodo:gangDo('Kolt & Associates',['במבנה שממזרח למחסן הראשי, עלו לקומה העליונה. על הקיר תלויה מפה עם הקודים לכספות של Kingpin Bowling ו-La Cascara Motel. צלמו מסך או רשמו אותם.','הכספת נמצאת בקומה העליונה של המחסן הראשי. הקוד: <span class="code">6823</span>.','קחו רובה סער Legendary ופצצות דביקות (Sticky Bombs). הן יעזרו בשאר המתחמים.']),
+ out:gangOut,src:['det','scoop']},
+
+{id:'kingpin',cat:'gang',ch:2,x:235,y:245,min:10000,max:10000,plus:1,name:'Kingpin Bowling',area:'דרום Port Gellhorn',risk:'גבוה',
+ how:'אולם באולינג שמשמש בסיס ל-Kolt & Associates. זה שוד אופציונלי של פרק 2, ויש בו שלושה חפצי ערך ועוד כספת.',
+ prep:PREP_GANG,go:['סעו לדרום Port Gellhorn וחפשו את השלט של Kingpin Bowling.','חנו ברחוב צדדי, לא מול הכניסה הראשית.'],
+ dodo:gangDo('Kolt & Associates',['היכנסו לאולם (אפשר גם מהדלת האחורית).','הכספת נמצאת במשרד, בפינה האחורית ליד הפינים. הקוד: <span class="code">0300</span> (הוא מופיע גם במפה שב-Brooks Boatworks).','קחו רובה ציד Legendary ופצצות דביקות.','בונוס: ליד האולם יש חנות Backroom Front. נכנסים אליה מהדלת האחורית, מחסלים את מי שבפנים, ויש שם עוד כספת.']),
+ out:gangOut,src:['det','scoop']},
+
+{id:'june',cat:'gang',ch:2,x:270,y:195,min:5000,max:5000,plus:1,name:'June Warehouse',area:'מרכז Port Gellhorn',risk:'בינוני-גבוה',
+ how:'מחסן של Kolt & Associates במרכז העיר. הוא קטן יותר משני המתחמים האחרים, ומתאים לחימום.',
+ prep:PREP_GANG,go:['סעו למרכז Port Gellhorn וחפשו מחסן עם אנשים חמושים מסביב (סמל שוד צהוב במפה אחרי שתגלו אותו).'],
+ dodo:gangDo('Kolt & Associates',['חסלו את כל האויבים בתוך המחסן.','פתחו את הכספת ואספו את השלל.','קחו תת-מקלע Legendary.']),out:gangOut,src:['det']},
+
+{id:'casa',cat:'gang',ch:3,x:752,y:610,min:30000,max:30000,name:'Casa Guardia',area:'מרכז Vice City',risk:'גבוה',
+ how:'הבית של האחים Guardia. בפנים יש בערך 15,000$ במזומן ועוד 15,000$ בתיקי Stash — המבצע הכי משתלם בעיר.',
+ prep:PREP_GANG,go:['אפשר לנסוע ל-Vice City כבר מפרק 1 דרך הגשר שבצפון ה-Keys (5–10 דקות נסיעה). אבל העיר נפתחת באמת בפרק 3, ורק אז יש בה Fences טובים.','סעו למרכז Vice City וחפשו וילה מוגנת עם שומרים בחצר.'],
+ dodo:gangDo('האחים Guardia',['היכנסו לבית והביסו את כל האויבים, קומה אחרי קומה.','אספו את המזומן (כ-15,000$) ואת תיקי ה-Stash (כ-15,000$).','קחו רובה סער Legendary. בחוץ חונה מרצדס כתומה, אפשר לצאת איתה.']),out:gangOut,src:['det','col','house']},
+
+{id:'janjak',cat:'gang',ch:3,x:712,y:665,min:8000,max:8000,plus:1,name:'Janjak\'s Garage',area:'דרום-מערב Vice City',risk:'גבוה',
+ how:'מוסך של כנופיית San4San. צמודה אליו Cigar Import Front, ויש בה כספת נוספת.',
+ prep:PREP_GANG,go:['סעו לדרום-מערב Vice City וחפשו מוסך עם Lowrider ורוד בפנים.'],
+ dodo:gangDo('San4San',['חסלו את האויבים במוסך.','קוד הכספת: <span class="code">4444</span>.','קחו את ה-Lowrider הוורוד (Declasse Gin Tulip) ורובה סער Legendary.','בונוס: Cigar Import Front ממש ליד. פורצים מהדלת האחורית, ובפנים יש כספת ומזומן.']),out:gangOut,src:['det','scoop']},
+
+{id:'carrier',cat:'gang',ch:3,x:680,y:585,min:10000,max:10000,plus:1,name:'Leonida Carrier Warehouse',area:'מערב Vice City',risk:'גבוה',
+ how:'מחסן של חברת הובלות במערב העיר.',prep:PREP_GANG,go:['סעו למערב Vice City וחפשו מחסן עם משאית ירוקה צבאית בחצר.'],
+ dodo:gangDo('המחסן',['נקו את המחסן מהשומרים.','אספו את המזומן והשלל (10,000$ ומעלה) ורובה סער Legendary.','המשאית הירוקה הצבאית — אפשר לקחת אותה.']),out:gangOut,src:['det']},
+
+{id:'saber',cat:'gang',ch:3,x:790,y:570,min:10000,max:10000,plus:1,name:'Saber Shipping Facility',area:'מרכז Vice City',risk:'גבוה',
+ how:'מתקן שילוח במרכז העיר.',prep:PREP_GANG,go:['סעו למרכז Vice City וחפשו מתקן שילוח עם מכולות.'],
+ dodo:gangDo('המתקן',['חדרו למתקן — עדיף בשקט, מבין המכולות.','אספו מזומן ושלל (10,000$ ומעלה) ואקדח Legendary.','יש שם Lowrider אדום-דובדבן לקחת.']),out:gangOut,src:['det']},
+
+{id:'s4s',cat:'car',ch:3,x:805,y:500,min:25000,max:25000,name:'רולס-רויס הזהב של San4San',area:'צפון-מזרח Vice City',risk:'בינוני — מרדף משטרתי',
+ how:'רולס-רויס מוזהבת חונה בסטודיו של San4San. גונבים אותה ומוכרים ב-Pay n Spray.',
+ prep:['שמרו את המשחק.','הגיעו ברגל, באופנוע או ברכב שלא אכפת לכם להשאיר שם.'],
+ go:['סעו לצפון-מזרח Vice City, לסטודיו של San4San.'],
+ dodo:['התקרבו לרולס-רויס הזהובה. השתדלו שלא לפגוע בה — רכב שלם שווה יותר.','היכנסו אליה וצאו מיד מהמתחם.','אם יש כוכבים, התרחקו מהמעגל הכחול ותחכו שהוא ייעלם. אל תיכנסו ל-Pay n Spray כשרודפים אחריכם.'],
+ out:['סעו ל-Pay n Spray הקרוב (סמל ריסוס במפה).','מכרו את הרכב — בערך 25,000$.',BANKIT],src:['det']},
+
+{id:'biker',cat:'gang',ch:3,x:665,y:265,min:10000,max:10000,plus:1,est:1,name:'מחבוא האופנוענים Final Chapter',area:'מזרחית ל-Ambrosia',risk:'גבוה',
+ how:'מתחם של כנופיית האופנוענים Final Chapter.',prep:PREP_GANG,go:['סעו צפונה ל-Ambrosia, והמשיכו מזרחה מהעיר עד מתחם עם אופנועים בחצר.'],
+ dodo:gangDo('Final Chapter',['נקו את המתחם.','אספו מזומן ושלל (10,000$ ומעלה) ואקדח תופי (Revolver) Legendary.','יש שם Chopper סגול לקחת.']),out:gangOut,src:['det']},
+
+{id:'grow',cat:'gang',ch:3,x:430,y:150,min:25000,max:25000,plus:1,est:1,name:'חוות הגידול התעשייתית',area:'צפון Mariana County',risk:'גבוה',
+ how:'אחד מהמבצעים המשתלמים במשחק: יותר מ-25,000$ במזומן ושלל.',prep:PREP_GANG,go:['סעו לצפון Mariana County וחפשו חממות גדולות ומבנה תעשייתי.'],
+ dodo:gangDo('החווה',['נקו את חוות הגידול.','אספו מזומן ושלל ותת-מקלע Legendary.','יש שם Sandking (טנדר) ייחודי לקחת. הוא נוח לתיקים.']),out:gangOut,src:['det','col']},
+
+{id:'m7',cat:'gang',ch:3,x:330,y:320,min:25000,max:25000,plus:1,est:1,name:'חוות M7',area:'צפונית ל-Millport',risk:'גבוה',
+ how:'המתחם של כנופיית M7: יותר מ-25,000$ במזומן ושלל.',prep:PREP_GANG,go:['סעו ל-Millport והמשיכו צפונה עד חווה מגודרת עם שומרים.'],
+ dodo:gangDo('M7',['נקו את המתחם.','אספו מזומן ושלל ותת-מקלע זהב Legendary.','קדילאק מותאמת בירוק-שחור נשארת לכם.']),out:gangOut,src:['det']},
+
+{id:'b-down',cat:'bank',ch:4,x:770,y:535,min:235000,max:355000,name:'Downtown: Lombank + Fleeca',area:'Downtown Vice City',risk:'גבוה מאוד — 4 כוכבים מיד',how:'שתי כספות: Lombank (135,000–205,000$) ו-Fleeca (100,000–150,000$).',vault:1,src:['meta']},
+{id:'b-ocean',cat:'bank',ch:4,x:870,y:610,min:380000,max:615000,name:'Ocean Beach: ארבע כספות',area:'Ocean Beach',risk:'גבוה מאוד — 4 כוכבים מיד',how:'ארבע כספות: Lombank (135,000–205,000$), Shorefront (95,000–140,000$), Fleeca (75,000–135,000$) וכספת Lombank שנייה (75,000–135,000$).',vault:1,src:['meta']},
+{id:'b-vcia',cat:'bank',ch:4,x:705,y:500,min:100000,max:150000,name:'Fleeca VCIA',area:'ליד שדה התעופה',risk:'גבוה מאוד — 4 כוכבים מיד',how:'כספת Fleeca ליד שדה התעופה. המטוסים מסביב נותנים אפשרות מילוט מעניינת.',vault:1,src:['meta']},
+{id:'b-teq',cat:'bank',ch:4,x:760,y:430,min:65000,max:110000,name:'Fleeca Tequesta',area:'Tequesta',risk:'גבוה מאוד — 4 כוכבים מיד',how:'הכספת עם הסכום הכי נמוך — טובה לשוד הבנק הראשון שלכם.',vault:1,src:['meta']}
+];
+const VAULT={prep:['פתחו את שוד הכספות: בסוף פרק 4 השלימו את המשימה האופציונלית That\'s Where The Money Is… (Wait at the Cafe).','השיגו Dye Pack Jammer מ-Credit Check. בלעדיו Fences לא יקנו שטרות מבנק.','שריון מלא, נשק אוטומטי ומסיכה.','החביאו רכב שני (עדיף אופנוע מהיר) כמה רחובות מהבנק, וקחו בגדים להחלפה.','שמרו את המשחק.'],
+ go:['עקבו אחרי ואן אבטחה (משאית משוריינת) עד שהוא עוצר ליד בנק, או חכו ליד הבנק עד שהוא מגיע.','קיצור דרך: אחרי שני שודים של Payday Loans עבור Yasmani, אפשר לקנות ממנו טיפים על ואנים ב-10,000$.'],
+ dodo:['כשהשומר יוצא מהוואן עם התיק, היכנסו אחריו לבנק.','השומר פותח את דלת הכספת, והיא נשארת פתוחה זמן קצר. היכנסו מהר.','אספו את הכסף מהכספת.','רוקנו גם את מגירת המזומן ואת הכספת הקטנה. הבנק נחשב "גמור" רק כשהן ריקות.','צאו. מיד תקבלו 4 כוכבים.'],
+ out:['רוצו לרכב המוחבא. החליפו רכב ובגדים, או התפצלו מהשותף כדי לבלבל את המשטרה.','התחבאו עד שהכוכבים נעלמים.','הכסף יוצא כשטרות מסומנים: מכרו ל-Fence עם ה-Dye Pack Jammer, או הורידו אצל Yasmani או במוסך שלו.',BANKIT,'אחרי סיום הסיפור הכספות מתמלאות שוב — לפי דיווחים, 100,000–200,000$ כל כמה דקות.']};
+const EXTRA=[['Randy\'s Wish List — 18 מכוניות יוקרה','אמצע פרק 3, אחרי Clonin\' Keys, Makin\' GS','גונבים עם ה-Key Cloner ומביאים במצב מושלם. Randy מסמן חלק; לשאר שולחים לו הודעה מ-Reminders בטלפון.','30,000$+ לרכב'],['שוד חנויות תכשיטים (Yasmani)','תחילת פרק 3','שודדים כמה חנויות ברצף ופותחים גם את הכספת בחדר האחורי.','10,000–25,000$'],['משלוחי הקוקאין של Pilot Pete','פרק 4','משלוחים בזמן מוגבל לקונים ברחבי Leonida — תכננו מסלול, הם לא מחכים.','10,000–20,000$'],['שוד חנויות מהדלת האחורית','פרק 3 (Snap Gun)','פורצים עם ה-Snap Gun לחדר האחורי, מטפלים במצלמות ובאזעקה.','6,000–15,000$'],['שוד פושעים באמצע עבירה','פרק 2','כשנתקלים בפשע בתהליך — לוקחים להם את השלל.','עד 15,000$'],['Demolition Derby (Ambrosia Raceway)','פרק 2','נצחון במסלול שמונה משלם בערך פי שניים מהאובלי.','3,800–6,300$'],['סיום פרק 3','אוטומטי','ניתן כחלק מהעלילה.','120,000$']];
+
+let cat=new Set(Object.keys(CAT)),maxCh=9,hide=false,sel=null,done=new Set(),view='all';
+try{done=new Set(JSON.parse(localStorage.getItem('gta6done')||'[]'))}catch(e){}
+const save=()=>{try{localStorage.setItem('gta6done',JSON.stringify([...done]))}catch(e){}};
+const fmt=n=>'$'+n.toLocaleString('en-US');
+const val=p=>p.min+(p.bonus||0);
+const amtTxt=p=>p.each?'עד '+fmt(p.max)+' לתיק':(p.min===p.max?fmt(p.min):fmt(p.min)+'–'+fmt(p.max).slice(1))+(p.plus?'+':'')+(p.bonus?' + קלף '+fmt(p.bonus):'');
+const chTxt=p=>(p.ch===1?'זמין מפרק 1':'נפתח בפרק '+p.ch)+(p.est?' (הערכה)':'');
+const vis=p=>cat.has(p.cat)&&(maxCh===9||p.ch<=maxCh)&&!(hide&&done.has(p.id));
+const VIEWS={all:['כל המפה','0 0 1000 1000'],vc:['Vice City','560 380 400 400'],pg:['Port Gellhorn','80 80 300 300'],south:['הדרום','330 640 420 300']};
+
+const svg=document.getElementById('map');
+const base=`<defs><pattern id="w" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 20q10-8 20 0t20 0" fill="none" stroke="var(--sea2)" stroke-width="2" opacity=".5"/></pattern></defs>
+<rect width="1000" height="1000" fill="var(--sea)"/><rect width="1000" height="1000" fill="url(#w)"/>
+<path d="M60 90 L520 70 L900 90 L905 300 L860 420 L835 560 L820 680 L760 790 L690 860 L610 880 L540 840 L470 800 L420 720 L380 600 L340 480 L300 380 L230 330 L120 330 L60 300 Z" fill="var(--land2)" transform="translate(6 10)"/>
+<path d="M60 90 L520 70 L900 90 L905 300 L860 420 L835 560 L820 680 L760 790 L690 860 L610 880 L540 840 L470 800 L420 720 L380 600 L340 480 L300 380 L230 330 L120 330 L60 300 Z" fill="var(--land)"/>
+<path d="M420 560 Q520 500 640 560 Q700 640 660 740 Q560 800 470 760 Q410 680 420 560Z" fill="var(--swamp)" opacity=".9"/>
+<ellipse cx="520" cy="700" rx="40" ry="22" fill="var(--sea2)"/>
+<path d="M660 430 L835 440 L825 690 L690 700 Q640 560 660 430Z" fill="var(--city)" opacity=".75"/>
+<path d="M850 540 Q885 560 880 680 L862 690 Q870 600 845 545Z" fill="var(--land)"/>
+${[[640,905,34],[575,925,28],[510,940,30],[440,950,26],[370,955,22],[305,958,18]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.45}" fill="var(--land)"/>`).join('')}
+<path d="M120 130 L320 120 L330 300 L130 310Z" fill="var(--city)" opacity=".5"/>
+${[['Port Gellhorn',140,112],['Ambrosia',560,230],['Mariana County',395,265],['Grassrivers',470,630],['Vice City',700,470],['Hamlet',580,775],['Leonida Keys',420,990]].map(([t,x,y])=>`<text class="rlabel" x="${x}" y="${y}" text-anchor="middle">${t}</text>`).join('')}`;
+
+const r=p=>Math.max(16,Math.min(36,6*Math.log10(val(p))-6));
+function drawMap(){
+  const pts=P.filter(vis).sort((a,b)=>val(b)-val(a));
+  svg.innerHTML=base+pts.map(p=>{const R=r(p),c=CAT[p.cat].c;return `<g class="mk${sel===p.id?' sel':''}${done.has(p.id)?' done':''}" data-id="${p.id}" tabindex="0" role="button" aria-label="${p.name}, ${amtTxt(p)}">
+  ${sel===p.id?`<circle class="pulse" cx="${p.x}" cy="${p.y}" r="${R}" fill="${c}"/>`:''}
+  <circle class="b" cx="${p.x}" cy="${p.y}" r="${R}" fill="${c}"/>
+  <text x="${p.x}" y="${p.y+5}" text-anchor="middle">${p.each?'∞':val(p)>=100000?Math.round(p.min/1000)+'K':Math.round(val(p)/1000)+'K'}</text></g>`}).join('');
+}
+function drawList(){
+  const pts=P.filter(vis).sort((a,b)=>val(b)-val(a));
+  document.getElementById('list').innerHTML=pts.length?pts.map(p=>`<button class="row${done.has(p.id)?' done':''}" data-id="${p.id}"><span class="dot" style="background:${CAT[p.cat].c};width:16px;height:16px;flex:none"></span><span><span class="n">${p.name}</span><small>${p.area} · ${chTxt(p)}</small></span><span class="v">${p.each?'עד '+fmt(p.max):fmt(val(p))+(p.plus||p.max>p.min?'+':'')}</span></button>`).join(''):'<p class="foot">אין נקודות שמתאימות לסינון.</p>';
+}
+function drawPanel(){
+  const el=document.getElementById('panel'),p=P.find(q=>q.id===sel);
+  if(!p){const tot=P.filter(q=>vis(q)&&!q.each).reduce((s,q)=>s+val(q),0);el.innerHTML=`<p class="empty" style="margin:0 0 8px">בחרו נקודה במפה או ברשימה.</p><div class="amt">${fmt(tot)}+</div><p class="foot" style="margin:6px 0 0">זה הסכום המינימלי שמחכה לכם בנקודות שמוצגות עכשיו (${P.filter(q=>vis(q)&&!q.each).length} נקודות, בלי הגליץ'). בחרו נקודה כדי לקבל מדריך מלא: הכנה, דרך, ביצוע ומכירה.</p>`;return}
+  const q=p.vault?VAULT:p;let n=0;const sec=(t,a,ic)=>{const s=n+1;n+=a.length;return `<h4><i>${ic}</i>${t}</h4><ol start="${s}">${a.map(x=>`<li>${x}</li>`).join('')}</ol>`};
+  el.innerHTML=`<span class="tag" style="background:${CAT[p.cat].c};color:#fff">${CAT[p.cat].n}</span>
+  <h3>${p.name}</h3><div class="foot">${p.area}</div>
+  <div style="margin-top:12px"><span class="amt">${amtTxt(p)}</span></div>
+  <div class="meta"><span class="tag">${chTxt(p)}</span><span class="tag">סיכון: ${p.risk}</span></div>
+  <p style="margin:0">${p.how}</p>
+  ${sec('לפני שיוצאים',q.prep,'א')}${sec('איך מגיעים',q.go,'ב')}${sec('בשטח, שלב אחרי שלב',q.dodo,'ג')}${sec('יציאה, מכירה ושמירה על הכסף',q.out,'ד')}
+  ${p.warn?`<div class="warn">${p.warn}</div>`:''}
+  <div class="acts"><button class="btn" id="tog">${done.has(p.id)?'בטל סימון':'סמן שלקחתי ✓'}</button><button class="btn alt" id="cls">סגור</button></div>
+  <div class="src">מקורות: ${p.src.map(k=>`<a href="${S[k][1]}" target="_blank" rel="noopener">${S[k][0]}</a>`).join(' · ')}</div>`;
+  el.querySelector('#tog').onclick=()=>{done.has(p.id)?done.delete(p.id):done.add(p.id);save();render()};
+  el.querySelector('#cls').onclick=()=>{sel=null;render()};
+}
+function render(){drawMap();drawList();drawPanel()}
+function pick(id){sel=id;render();if(innerWidth<=860)document.getElementById('panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
+
+document.getElementById('cats').innerHTML=Object.entries(CAT).map(([k,v])=>`<button class="chip" data-c="${k}" aria-pressed="true"><span class="dot" style="background:${v.c}"></span>${v.n}</button>`).join('');
+document.getElementById('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;cat.has(k)?cat.delete(k):cat.add(k);b.setAttribute('aria-pressed',cat.has(k));if(sel&&!cat.has(P.find(q=>q.id===sel).cat))sel=null;render()};
+const CHS=[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'סיימתי'],[9,'הכל']];
+const NOTE={1:'<b>פרק 1:</b> כל הכסף נמחק בסוף הפרק — חוץ ממה שב-Family Savings. העבירו לשם לפני שמתקדמים. מוכרים אצל Brian\'s Lockup.',2:'<b>פרק 2:</b> נפתחו Port Gellhorn ו-Dunk (Fence). שווה לנקות את מתחמי Kolt & Associates — התחילו מ-Brooks Boatworks בגלל הקודים.',3:'<b>פרק 3:</b> Vice City נפתחת באמת, ואיתה Tyrone ו-Yasmani שמשלמים הכי טוב. גם Randy, התכשיטים וה-Rainy Day Fund.',4:'<b>פרק 4:</b> בסוף הפרק נפתחות כספות הבנק — הכסף הגדול במשחק.',5:'<b>פרק 5:</b> הכל פתוח. כספות הבנק ומבצעי הכנופיות מתמלאים מחדש.',6:'<b>סיימתם את הסיפור:</b> כספות הבנק מתמלאות שוב ושוב, וזה הלופ הכי משתלם.',9:'מוצגות כל הנקודות. בחרו פרק כדי לראות רק מה שזמין לכם עכשיו.'};
+try{const c=+localStorage.getItem('gta6ch');if(c)maxCh=c}catch(e){}
+const chs=document.getElementById('chs');
+const drawCh=()=>{chs.innerHTML=CHS.map(([v,t])=>`<button class="chip" data-ch="${v}" aria-pressed="${v===maxCh}">${t}</button>`).join('');document.getElementById('chnote').innerHTML=NOTE[maxCh]};
+chs.onclick=e=>{const b=e.target.closest('[data-ch]');if(!b)return;maxCh=+b.dataset.ch;try{localStorage.setItem('gta6ch',maxCh)}catch(e){}if(sel&&!vis(P.find(q=>q.id===sel)))sel=null;drawCh();render()};
+drawCh();
+document.getElementById('hideDone').onclick=e=>{hide=!hide;e.currentTarget.setAttribute('aria-pressed',hide);render()};
+const zoom=document.getElementById('zoom');
+zoom.innerHTML=Object.entries(VIEWS).map(([k,v])=>`<button data-v="${k}" aria-pressed="${k==='all'}">${v[0]}</button>`).join('');
+zoom.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;svg.setAttribute('viewBox',VIEWS[view][1]);zoom.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+svg.addEventListener('click',e=>{const g=e.target.closest('.mk');if(g)pick(g.dataset.id)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.mk');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(g.dataset.id)}});
+document.getElementById('list').onclick=e=>{const b=e.target.closest('.row');if(b){pick(b.dataset.id);if(innerWidth>860)document.querySelector('.stage').scrollIntoView({block:'start'})}};
+document.getElementById('extra').innerHTML=EXTRA.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td class="num">${r[3]}</td></tr>`).join('');
+render();
+}
+</script>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><span style="display:flex;gap:6px"><button id="tok"></button><button class="x" id="tx">סגור</button></span></div>
+<script>
+{
+const t=document.getElementById('toast'),tm=document.getElementById('tmsg'),tok=document.getElementById('tok');
+const toast=(msg,btn,fn)=>{tm.textContent=msg;tok.textContent=btn;tok.style.display=btn?'':'none';tok.onclick=()=>{t.classList.remove('show');fn&&fn()};t.classList.add('show')};
+document.getElementById('tx').onclick=()=>t.classList.remove('show');
+// התקנה: אנדרואיד ודסקטופ מקבלים כפתור, אייפון מקבל הסבר
+let deferred=null;const ib=document.getElementById('install');
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;ib.classList.add('show')});
+ib.onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null;ib.classList.remove('show')}else toast('באייפון: לחצו על כפתור השיתוף ב-Safari ואז "הוספה למסך הבית".','',null)};
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone)ib.classList.add('show');
+addEventListener('appinstalled',()=>{ib.classList.remove('show');toast('האפליקציה הותקנה. היא עובדת גם בלי אינטרנט.','',null)});
+// מצב לא מקוון
+const off=document.getElementById('off');const net=()=>off.classList.toggle('show',!navigator.onLine);addEventListener('online',net);addEventListener('offline',net);net();
+// Service worker + הודעת עדכון
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').then(reg=>{
+    reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)toast('יש גרסה חדשה של המפה.','רענון',()=>location.reload())})});
+  }).catch(()=>{})});
+}
+}
+</script>
+</body>
+</html>

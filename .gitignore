@@ -1,0 +1,8 @@
+node_modules/
+.firebase/
+firebase-debug.log*
+*.log
+.DS_Store
+# לעולם לא להעלות מפתחות שירות
+*service-account*.json
+*-firebase-adminsdk-*.json
