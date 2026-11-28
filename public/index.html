@@ -46,6 +46,23 @@
   <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-8 8c0 2.6 1.2 4.4 3 5.5V20h10v-3.5c1.8-1.1 3-2.9 3-5.5a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10 20v-2M14 20v-2"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M9.3 9.3l5.4 5.4"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 4h12l3 5-9 11L3 9l3-5z"/><path d="M3 9h18M9 4l3 16M15 4l-3 16"/></symbol>
+  <symbol id="i-bill" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M7 10h4M7 14h7"/><circle cx="17" cy="12" r="1.5"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="i-boat" viewBox="0 0 24 24"><path d="M3 16l2 4h14l2-4H3z"/><path d="M12 3v13M12 4l6 9h-6"/></symbol>
+  <symbol id="i-jammer" viewBox="0 0 24 24"><rect x="6" y="9" width="12" height="12" rx="2"/><path d="M12 9V5M8.5 3.5a5 5 0 0 1 7 0M10 13h4M10 17h4"/></symbol>
+  <symbol id="i-offroad" viewBox="0 0 24 24"><path d="M4 15v-4l2-4h8l3 4h3v4"/><circle cx="7.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="M10 16.5h4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4 7-19z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></symbol>
+  <symbol id="i-atm" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="13" rx="2"/><path d="M8 7h8M8 20h8M10 16v4M14 16v4"/><circle cx="12" cy="11" r="1.5"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4z"/><path d="M10 20v-5h4v5"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
 </svg>
 
@@ -86,28 +103,50 @@
 
 <!-- ===== מסך ראשי ===== -->
 <main data-view="main">
-  <section class="band hero" style="padding-bottom:0"><div class="wrap">
-    <h1>כל סוד ב-Leonida ששווה <em>5,000$</em> ומעלה</h1>
-    <p>מחבואים, כספות, מבצעי כנופיות, כספות בנק וגליץ' השכפול. בחרו את הפרק שבו אתם נמצאים, ולחצו על נקודה לקבלת מדריך מלא שלב אחרי שלב.</p>
-    <div class="stats" id="stats"></div>
-    <div class="chbar"><span class="chl"><svg class="ico lg"><use href="#i-flag"/></svg>באיזה פרק אתם?</span><div class="controls" id="chs"></div></div>
-    <div class="chnote"><svg class="ico"><use href="#i-sun"/></svg><span id="chnote"></span></div>
-    <div class="controls" id="cats" style="margin-top:14px"></div>
-    <div class="controls" style="margin-top:8px"><button class="chip toggle" id="hideDone" aria-pressed="false"><svg class="ico"><use href="#i-check"/></svg>הסתר מה שכבר לקחתי</button></div>
-  </div></section>
-
-  <section class="band"><div class="wrap">
-    <div class="stage">
-      <div class="mapbox">
-        <div class="zoom" id="zoom"></div>
-        <svg id="map" viewBox="0 0 1000 1000" role="img" aria-label="מפה סכמטית של Leonida עם נקודות כסף"></svg>
-        <span class="legend-note">מפה סכמטית, המיקומים בקירוב</span>
+  <section class="mapwrap" id="mapwrap">
+    <!-- סרגל פילטרים מהיר -->
+    <div class="qbar" id="qbar">
+      <div class="qscroll">
+        <button class="q qch" id="chBtn" aria-expanded="false" aria-controls="chPop"><svg class="ico"><use href="#i-flag"/></svg><span id="chLbl"></span><svg class="ico sm"><use href="#i-chev"/></svg></button>
+        <span class="qsep"></span>
+        <span id="layerChips" class="qgrp"></span>
+        <span class="qsep"></span>
+        <span class="qlbl">חסר לי:</span>
+        <span id="gearChips" class="qgrp"></span>
+        <span class="qsep"></span>
+        <button class="q" id="hideDone" aria-pressed="false"><svg class="ico"><use href="#i-check"/></svg>הסתר שבוצעו</button>
       </div>
-      <aside class="panel" id="panel" aria-live="polite"></aside>
+      <div class="chpop" id="chPop" hidden>
+        <div class="chl">באיזה פרק אתם?</div>
+        <div class="controls" id="chs"></div>
+        <div class="chnote" id="chnote"></div>
+      </div>
     </div>
 
-    <h2 id="listSec" style="margin-top:40px"><svg class="ico"><use href="#i-list"/></svg>כל הנקודות לפי סכום</h2>
-    <div class="list" id="list"></div>
+    <div class="mapbox" id="mapbox">
+      <svg id="map" role="application" aria-label="מפה סכמטית של Leonida. גוררים להזזה, צובטים לזום."></svg>
+      <div class="fab" id="fab">
+        <button class="fb" id="zin" aria-label="התקרבות"><svg class="ico lg"><use href="#i-plus"/></svg></button>
+        <button class="fb" id="zout" aria-label="התרחקות"><svg class="ico lg"><use href="#i-minus"/></svg></button>
+        <button class="fb" id="zreset" aria-label="מרכז מפה"><svg class="ico lg"><use href="#i-center"/></svg></button>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="mapnote" id="mapnote"></div>
+    </div>
+
+    <!-- Bottom sheet -->
+    <div class="sheet" id="sheet" aria-hidden="true" role="dialog" aria-labelledby="shTitle">
+      <div class="grab" id="grab"><span></span></div>
+      <div class="shbody" id="shbody"></div>
+    </div>
+  </section>
+
+  <a class="more" href="#" data-to="listSec"><svg class="ico"><use href="#i-chev"/></svg>כל הנקודות · כסף בלי מיקום · כללי זהב</a>
+
+  <section class="band"><div class="wrap">
+    <h2 id="listSec"><svg class="ico"><use href="#i-list"/></svg>כל הנקודות לפי סכום</h2>
+    <div class="stats" id="stats"></div>
+    <div class="list" id="list" style="margin-top:14px"></div>
 
     <h2 id="extraSec" style="margin-top:40px"><svg class="ico"><use href="#i-cash"/></svg>כסף גדול בלי מיקום קבוע</h2>
     <table class="stack"><thead><tr><th>שיטה</th><th>נפתח</th><th>מה עושים</th><th>סכום</th></tr></thead><tbody id="extra"></tbody></table>
@@ -117,7 +156,7 @@
       <div class="rule"><svg class="ico"><use href="#i-refresh"/></svg><b>פרק 1 נמחק</b>בסוף פרק 1 נמחקים המזומן, חשבון BuckMe והמחבוא בבית של ג'ייסון. רק Family Savings עובר הלאה, אז העבירו לשם לפני שמתקדמים.</div>
       <div class="rule"><svg class="ico"><use href="#i-bag"/></svg><b>שטרות מסומנים ≠ כסף</b>תיקי Stash ושטרות מסומנים צריך למכור אצל Fence. שטרות מבנק דורשים Dye Pack Jammer מ-Credit Check.</div>
       <div class="rule"><svg class="ico"><use href="#i-lock"/></svg><b>תקרה של 20,000$ בכיס</b>כל דמות מחזיקה עד 20,000$ במזומן. את מה שמעבר לזה מפקידים ב-BuckMe.</div>
-      <div class="rule"><svg class="ico"><use href="#i-skull"/></svg><b>מוות או מעצר = הפסד</b>מזומן שעל הדמות הולך לאיבוד במוות או במעצר. הפקידו בכספומט או בכספת הבית.</div>
+      <div class="rule"><svg class="ico"><use href="#i-skull"/></svg><b>מוות או מעצר = הפסד</b>מזומן שעל הדמות הולך לאיבוד במוות או במעצר. הפקידו בכספומט או בבנק.</div>
       <div class="rule"><svg class="ico"><use href="#i-target"/></svg><b>כנופיות חוזרות</b>מבצע כנופיה מתמלא מחדש אחרי זמן. שוד אחד מכל כנופיה מקנה את הגביע Pest Control.</div>
     </div>
     <p class="foot" style="margin-top:22px">הסכומים נאספו ממדריכי שחקנים ומשתנים בין מדריכים ועדכונים. המפה מצוירת מחדש ואינה המפה הרשמית. <a href="#about">עוד באודות</a></p>

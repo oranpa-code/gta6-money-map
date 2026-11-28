@@ -13,140 +13,384 @@ const store = {
 $$('[data-ver]').forEach((e) => { e.textContent = APP.version; });
 $$('[data-date]').forEach((e) => { e.textContent = APP.date.split('-').reverse().join('.'); });
 
-/* ---------- מצב ---------- */
-let cat = new Set(Object.keys(CAT)), maxCh = store.get('gta6ch', 9), hide = false, sel = null;
+/* ---------- מצב (נשמר במכשיר) ---------- */
+let maxCh = store.get('gta6ch', 9);
+const layersOn = new Set(store.get('vcsLayers', Object.keys(LAYER)));
+const missing = new Set(store.get('vcsMissing', []));
+let hideDone = store.get('vcsHideDone', false);
 const done = new Set(store.get('gta6done', []));
 const saveDone = () => store.set('gta6done', [...done]);
+let sel = null, trip = null; // trip = {from, to}
 
 const fmt = (n) => '$' + n.toLocaleString('en-US');
-const val = (p) => p.min + (p.bonus || 0);
+const val = (p) => (p.min || 0) + (p.bonus || 0);
 const amtTxt = (p) => p.each ? 'עד ' + fmt(p.max) + ' לתיק'
   : (p.min === p.max ? fmt(p.min) : fmt(p.min) + '–' + fmt(p.max).slice(1)) + (p.plus ? '+' : '') + (p.bonus ? ' + קלף ' + fmt(p.bonus) : '');
-const chTxt = (p) => (p.ch === 1 ? 'זמין מפרק 1' : 'נפתח בפרק ' + p.ch) + (p.est ? ' (הערכה)' : '');
-const vis = (p) => cat.has(p.cat) && (maxCh === 9 || p.ch <= maxCh) && !(hide && done.has(p.id));
-const VIEWS = { all: ['כל המפה', '0 0 1000 1000'], vc: ['Vice City', '560 380 400 400'], pg: ['Port Gellhorn', '80 80 300 300'], south: ['הדרום', '330 640 420 300'] };
+const chTxt = (p) => (p.ch === 1 ? 'מפרק 1' : 'מפרק ' + p.ch) + (p.chEnd ? ' עד סוף פרק ' + p.chEnd : '') + (p.est ? ' (הערכה)' : '');
+const ALL = [...P, ...DEST];
+const byId = (id) => ALL.find((q) => q.id === id);
+const iconOf = (p) => p.layer === 'atm' ? 'atm' : p.layer === 'buyer' ? (p.buys.car ? 'car' : p.buys.card ? 'card' : 'store') : CAT[p.cat].i;
+const effCh = (p) => maxCh === 9 ? 6 : Math.max(maxCh, p ? p.ch : 1);
+const openAt = (p, ch) => p.ch <= ch && (!p.chEnd || p.chEnd >= ch);
+const vis = (p) => layersOn.has(p.layer)
+  && (maxCh === 9 || openAt(p, maxCh))
+  && !(p.needs || []).some((g) => missing.has(g))
+  && !(hideDone && done.has(p.id));
 
-/* ---------- מפה ---------- */
-const svg = $('#map');
+/* ---------- מצלמה: זום וגרירה ---------- */
+const box = $('#mapbox'), svg = $('#map'), sheet = $('#sheet');
+let W = 1, H = 1, cam = { x: 0, y: 0, w: 1000 }, fitW = 1000, lastPinW = 0;
+const MINW = 110;
+const camH = (w = cam.w) => w * H / W;
+function fit() { return W / H >= 1 ? 1000 * W / H : 1000; }
+/* גבולות: המפה לא בורחת, אבל מותר להזיז אותה מעבר לאזור שהכרטיסייה והסרגל מסתירים */
+function covered() {
+  const open = sheet && sheet.classList.contains('open');
+  if (!open) return { l: 0, b: 0 };
+  if (desk()) return { l: 440, b: 0 };
+  const bx = box.getBoundingClientRect(), sh = sheet.getBoundingClientRect();
+  return { l: 0, b: Math.max(0, bx.bottom - sh.top) };
+}
+function clamp(c) {
+  c.w = Math.min(Math.max(c.w, MINW), fitW);
+  const h = camH(c.w), k = c.w / W, cv = covered();
+  const fitX = (lo, hi) => lo > hi ? (lo + hi) / 2 : null;
+  const minX = -cv.l * k, maxX = 1000 - c.w, minY = -56 * k, maxY = 1000 - h + cv.b * k;
+  c.x = c.w >= 1000 && !cv.l ? (1000 - c.w) / 2 : (fitX(minX, maxX) ?? Math.min(Math.max(c.x, minX), maxX));
+  c.y = h >= 1000 + 56 * k && !cv.b ? (1000 - h) / 2 : (fitX(minY, maxY) ?? Math.min(Math.max(c.y, minY), maxY));
+  return c;
+}
+let raf = 0;
+function apply() {
+  clamp(cam);
+  svg.setAttribute('viewBox', `${cam.x.toFixed(2)} ${cam.y.toFixed(2)} ${cam.w.toFixed(2)} ${camH().toFixed(2)}`);
+  if (Math.abs(cam.w - lastPinW) / cam.w > 0.015) drawPins();
+}
+const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; apply(); }); };
+const toUnits = (px, py) => ({ x: cam.x + px / W * cam.w, y: cam.y + py / H * camH() });
+function zoomAt(px, py, f) {
+  const u = toUnits(px, py), w = Math.min(Math.max(cam.w * f, MINW), fitW);
+  cam.x = u.x - px / W * w; cam.y = u.y - py / H * camH(w); cam.w = w; schedule();
+}
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let anim = 0;
+function animateTo(t, dur = 320) {
+  cancelAnimationFrame(anim); clamp(t);
+  const s = { ...cam }, t0 = performance.now();
+  if (reduce) { Object.assign(cam, t); apply(); return; }
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    cam.x = s.x + (t.x - s.x) * e; cam.y = s.y + (t.y - s.y) * e; cam.w = s.w + (t.w - s.w) * e;
+    apply(); if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+/* תצוגת בית: בטלפון לאורך — היבשה ממלאת את הרוחב; אחרת — כל המפה */
+const home = () => { const w = W / H < 0.8 ? Math.min(fitW, 880) : fitW; return { x: 485 - w / 2, y: 520 - camH(w) / 2, w }; };
+const resetView = () => animateTo(home());
+const desk = () => innerWidth >= 900;
+/* מרכז נקודה באזור שהכרטיסייה לא מסתירה */
+function focusOn(pts, minZoom = 2.2) {
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const sheetPx = desk() ? 440 : 0, freeW = W - sheetPx;
+  const freeH = desk() ? H - 70 : H * 0.42;
+  const bw = Math.max(...xs) - Math.min(...xs) + 140, bh = Math.max(...ys) - Math.min(...ys) + 140;
+  let w = pts.length > 1 ? Math.max(bw * W / freeW, bh * W / freeH) : Math.min(cam.w, fitW / minZoom);
+  w = Math.min(Math.max(w, MINW), fitW);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const k = w / W;
+  // נקודת היעד על המסך: בדסקטופ — מרכז האזור הימני (הכרטיסייה משמאל); בטלפון — 30% מלמעלה
+  const sx = desk() ? sheetPx + freeW / 2 : W / 2, sy = desk() ? 70 + freeH / 2 : 64 + freeH / 2;
+  animateTo({ x: cx - sx * k, y: cy - sy * k, w });
+}
+
+/* ---------- מפה סטטית ---------- */
 const isl = [[640, 905, 34], [575, 925, 28], [510, 940, 30], [440, 950, 26], [370, 955, 22], [305, 958, 18]];
 const LAND = 'M60 90 L520 70 L900 90 L905 300 L860 420 L835 560 L820 680 L760 790 L690 860 L610 880 L540 840 L470 800 L420 720 L380 600 L340 480 L300 380 L230 330 L120 330 L60 300 Z';
-const base = `<defs>
+svg.innerHTML = `<defs>
   <pattern id="w" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M0 22q11-8 22 0t22 0" fill="none" stroke="var(--sea2)" stroke-width="2" opacity=".45"/></pattern>
-  <radialGradient id="glowSea" cx=".85" cy=".1" r=".9"><stop offset="0" stop-color="#ff4fa3" stop-opacity=".25"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></radialGradient>
-  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="glowSea" cx=".85" cy=".1" r=".9"><stop offset="0" stop-color="#ff4fa3" stop-opacity=".22"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></radialGradient>
 </defs>
-<rect width="1000" height="1000" fill="var(--sea)"/><rect width="1000" height="1000" fill="url(#w)"/><rect width="1000" height="1000" fill="url(#glowSea)"/>
+<rect x="-2000" y="-2000" width="5000" height="5000" fill="var(--sea)"/><rect x="-2000" y="-2000" width="5000" height="5000" fill="url(#w)"/><rect width="1000" height="1000" fill="url(#glowSea)"/>
 <path d="${LAND}" fill="var(--land2)" transform="translate(7 12)"/>
 <path d="${LAND}" fill="var(--land)" stroke="#ff4fa355" stroke-width="3"/>
 <path d="M420 560 Q520 500 640 560 Q700 640 660 740 Q560 800 470 760 Q410 680 420 560Z" fill="var(--swamp)"/>
 <ellipse cx="520" cy="700" rx="40" ry="22" fill="var(--sea2)"/>
 <path d="M660 430 L835 440 L825 690 L690 700 Q640 560 660 430Z" fill="var(--city)" opacity=".85"/>
-<g stroke="#ff7ab8" stroke-width="1.5" opacity=".35">${[470, 520, 570, 620, 670].map((y) => `<path d="M665 ${y}H830"/>`).join('')}${[700, 750, 800].map((x) => `<path d="M${x} 440V695"/>`).join('')}</g>
+<g stroke="#ff7ab8" stroke-width="1.2" opacity=".3">${[470, 520, 570, 620, 670].map((y) => `<path d="M665 ${y}H830"/>`).join('')}${[700, 750, 800].map((x) => `<path d="M${x} 440V695"/>`).join('')}</g>
 <path d="M850 540 Q885 560 880 680 L862 690 Q870 600 845 545Z" fill="var(--land)" stroke="#3ee0d055" stroke-width="2"/>
 ${isl.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.45}" fill="var(--land)"/>`).join('')}
-<path d="M640 905 Q520 960 305 958" fill="none" stroke="#ffa24a" stroke-width="2" stroke-dasharray="6 8" opacity=".6"/>
+<path d="M640 905 Q520 960 305 958" fill="none" stroke="#ffa24a" stroke-width="2" stroke-dasharray="6 8" opacity=".55"/>
 <path d="M120 130 L320 120 L330 300 L130 310Z" fill="var(--city)" opacity=".6"/>
-${[['Port Gellhorn', 225, 108], ['Ambrosia', 570, 215], ['Mariana County', 395, 265], ['Grassrivers', 470, 625], ['Vice City', 745, 425], ['Hamlet', 580, 780], ['Leonida Keys', 440, 993]].map(([t, x, y]) => `<text class="rlabel" x="${x}" y="${y}" text-anchor="middle">${t}</text>`).join('')}`;
+${[['Port Gellhorn', 225, 108], ['Ambrosia', 570, 215], ['Mariana County', 395, 265], ['Grassrivers', 470, 625], ['Vice City', 745, 425], ['Hamlet', 580, 790], ['Leonida Keys', 440, 993]].map(([t, x, y]) => `<text class="rlabel" x="${x}" y="${y}" text-anchor="middle">${t}</text>`).join('')}
+<g id="routeG"></g><g id="pinsG"></g>`;
+const pinsG = $('#pinsG'), routeG = $('#routeG');
 
-const rad = (p) => Math.max(17, Math.min(38, 6 * Math.log10(val(p)) - 5));
-const lbl = (p) => p.each ? '∞' : Math.round((val(p) >= 100000 ? p.min : val(p)) / 1000) + 'K';
-function drawMap() {
-  const pts = P.filter(vis).sort((a, b) => val(b) - val(a));
-  svg.innerHTML = base + pts.map((p) => {
-    const R = rad(p), c = CAT[p.cat].c;
-    return `<g class="mk${sel === p.id ? ' sel' : ''}${done.has(p.id) ? ' done' : ''}" data-id="${p.id}" tabindex="0" role="button" aria-label="${p.name}, ${amtTxt(p)}">
-      ${sel === p.id ? `<circle class="pulse" cx="${p.x}" cy="${p.y}" r="${R}" fill="${c}"/>` : ''}
-      <circle cx="${p.x}" cy="${p.y}" r="${R}" fill="${c}" filter="url(#glow)" opacity=".9"/>
-      <circle class="b" cx="${p.x}" cy="${p.y}" r="${R}" fill="${c}"/>
-      <text x="${p.x}" y="${p.y + 5}" text-anchor="middle"${p.each ? ' style="font-size:26px" dy="2"' : ''}>${lbl(p)}</text></g>`;
+/* ---------- סיכות ---------- */
+function shapePath(kind, r) {
+  const d = r * 1.28;
+  if (kind === 'diamond') return `<path class="body" d="M0 ${-d}L${d} 0L0 ${d}L${-d} 0Z"/>`;
+  if (kind === 'square') return `<rect class="body" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.32}"/>`;
+  if (kind === 'hex') { const a = r * 1.12; return `<path class="body" d="M${-a / 2} ${-a * 0.87}H${a / 2}L${a} 0L${a / 2} ${a * 0.87}H${-a / 2}L${-a} 0Z"/>`; }
+  return `<circle class="body" r="${r * 1.05}"/>`;
+}
+function drawPins() {
+  lastPinW = cam.w;
+  const k = cam.w / W, r = 14 * k, zoomed = fitW / cam.w >= 2.2;
+  const list = ALL.filter(vis).sort((a, b) => (a.layer === 'buyer' || a.layer === 'atm' ? -1 : 0) - (b.layer === 'buyer' || b.layer === 'atm' ? -1 : 0) || val(a) - val(b));
+  const s = list.findIndex((p) => p.id === sel); if (s > -1) list.push(list.splice(s, 1)[0]);
+  pinsG.style.setProperty('--sw', 2 * k); pinsG.style.setProperty('--sw2', 3 * k);
+  pinsG.innerHTML = list.map((p) => {
+    const L = LAYER[p.layer], isDone = done.has(p.id), tgt = trip && trip.to === p.id;
+    const gi = r * 1.15;
+    return `<g class="pin${sel === p.id ? ' sel' : ''}${isDone ? ' done' : ''}${tgt ? ' target' : ''}" data-id="${p.id}" transform="translate(${p.x} ${p.y})" style="color:${L.c}" tabindex="0" role="button" aria-label="${p.name}${p.min ? ', ' + amtTxt(p) : ''}${isDone ? ', בוצע' : ''}">
+      <circle r="${22 * k}" fill="transparent"/>
+      ${sel === p.id ? `<circle class="ring" r="${r * 1.9}"/>` : ''}
+      ${tgt ? `<circle class="tring" r="${r * 1.6}" stroke-width="${3 * k}"/>` : ''}
+      <g fill="${L.c}">${shapePath(L.shape, r)}</g>
+      <use class="glyph" href="#i-${iconOf(p)}" x="${-gi / 2}" y="${-gi / 2}" width="${gi}" height="${gi}" style="stroke-width:2.6"/>
+      ${isDone ? `<g class="chk" transform="translate(${r * 0.95} ${-r * 0.95})"><circle r="${r * 0.62}"/><path d="M${-r * 0.3} 0l${r * 0.2} ${r * 0.22}l${r * 0.38} ${-r * 0.42}" stroke-width="${2.2 * k}"/></g>` : ''}
+      ${zoomed && p.min ? `<text class="val" y="${r * 2.55}" text-anchor="middle" style="font-size:${12 * k}px;stroke-width:${3 * k}px">${p.each ? '∞' : Math.round(val(p) / 1000) + 'K'}</text>` : ''}
+    </g>`;
   }).join('');
+  drawRoute();
+  const n = P.filter(vis).length;
+  $('#mapnote').innerHTML = `<b>${n}</b> מקומות · מפה סכמטית · זום ×${(fitW / cam.w).toFixed(1)}`;
+}
+function drawRoute() {
+  if (!trip) { routeG.innerHTML = ''; return; }
+  const a = byId(trip.from), b = byId(trip.to), k = cam.w / W;
+  routeG.innerHTML = `<path class="route" d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke-width="${3.5 * k}" stroke-dasharray="${8 * k} ${7 * k}"/>`;
 }
 
-/* ---------- רשימה ---------- */
-function drawList() {
-  const pts = P.filter(vis).sort((a, b) => val(b) - val(a));
-  $('#list').innerHTML = pts.length ? pts.map((p) => `<button class="row${done.has(p.id) ? ' done' : ''}" data-id="${p.id}" style="--c:${CAT[p.cat].c}">
-    <span class="ci">${ic(CAT[p.cat].i)}</span>
-    <span><span class="n">${p.name}</span><small>${p.area} · ${chTxt(p)}</small></span>
-    <span class="v">${done.has(p.id) ? ic('check', 'ico chk') : (p.each ? 'עד ' + fmt(p.max) : fmt(val(p)) + (p.plus || p.max > p.min ? '+' : ''))}</span></button>`).join('')
-    : '<p class="foot">אין נקודות שמתאימות לסינון.</p>';
-}
-
-/* ---------- סטטיסטיקה ---------- */
-function drawStats() {
-  const v = P.filter((q) => vis(q) && !q.each);
-  const tot = v.reduce((s, q) => s + val(q), 0);
-  const left = v.filter((q) => !done.has(q.id)).reduce((s, q) => s + val(q), 0);
-  $('#stats').innerHTML = `<div class="stat"><b>${fmt(tot)}+</b><span>מחכים לכם בנקודות שמוצגות</span></div>
-    <div class="stat"><b>${v.filter((q) => done.has(q.id)).length}/${v.length}</b><span>סימנתם שלקחתם</span></div>
-    <div class="stat"><b>${fmt(left)}</b><span>עוד מחכה לכם</span></div>`;
-}
-
-/* ---------- כרטיס פרטים ---------- */
-function drawPanel() {
-  const el = $('#panel'), p = P.find((q) => q.id === sel);
-  if (!p) {
-    el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;color:var(--teal)">${ic('target', 'ico lg')}<b>בחרו נקודה</b></div>
-      <p class="empty">לחצו על נקודה במפה או ברשימה, ותקבלו מדריך מלא: מה להכין, איך מגיעים, מה עושים בשטח ואיך יוצאים ומוכרים.</p>
-      <p class="empty" style="margin-bottom:0">לא יודעים מאיפה להתחיל? בפרק 1 כדאי ללכת קודם למחסן הדובונים ולמוצב הסרטנים.</p>`;
-    return;
+/* ---------- מחוות: גרירה, צביטה, גלגלת, הקשה כפולה ---------- */
+const ptrs = new Map();
+let gest = null, lastTap = { t: 0, x: 0, y: 0 };
+const rel = (e) => { const b = box.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+box.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.fab')) return;
+  try { box.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+  cancelAnimationFrame(anim);
+  ptrs.set(e.pointerId, rel(e));
+  if (ptrs.size === 1) { const p = rel(e); gest = { mode: 'pan', sx: p.x, sy: p.y, cx: cam.x, cy: cam.y, moved: 0, t: performance.now(), cx0: e.clientX, cy0: e.clientY }; }
+  else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    gest = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), w: cam.w, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, u: toUnits((a.x + b.x) / 2, (a.y + b.y) / 2), moved: 99 };
   }
-  const q = p.vault ? VAULT : p, C = CAT[p.cat];
+});
+box.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId) || !gest) return;
+  ptrs.set(e.pointerId, rel(e));
+  if (gest.mode === 'pan' && ptrs.size === 1) {
+    const p = rel(e), dx = p.x - gest.sx, dy = p.y - gest.sy;
+    gest.moved = Math.max(gest.moved, Math.hypot(dx, dy));
+    if (gest.moved > 4) box.classList.add('dragging');
+    cam.x = gest.cx - dx / W * cam.w; cam.y = gest.cy - dy / H * camH(); schedule();
+  } else if (gest.mode === 'pinch' && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const w = Math.min(Math.max(gest.w * gest.d / d, MINW), fitW);
+    cam.w = w; cam.x = gest.u.x - mx / W * w; cam.y = gest.u.y - my / H * camH(w); schedule();
+  }
+});
+const endPtr = (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId); box.classList.remove('dragging');
+  if (gest && gest.mode === 'pinch') { if (ptrs.size === 1) { const [p] = [...ptrs.values()]; gest = { mode: 'pan', sx: p.x, sy: p.y, cx: cam.x, cy: cam.y, moved: 99 }; } else gest = null; return; }
+  if (!gest || ptrs.size) return;
+  const g = gest; gest = null;
+  if (e.type === 'pointercancel' || g.moved > 8 || performance.now() - g.t > 450) return;
+  // הקשה
+  const el = document.elementFromPoint(e.clientX, e.clientY), pin = el && el.closest && el.closest('.pin');
+  if (pin) { select(pin.dataset.id); lastTap.t = 0; return; }
+  const now = performance.now(), p = rel(e);
+  if (now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
+    const u = toUnits(p.x, p.y), w = Math.max(cam.w / 2, MINW);
+    animateTo({ x: u.x - p.x / W * w, y: u.y - p.y / H * camH(w), w }); lastTap.t = 0;
+  } else { lastTap = { t: now, x: p.x, y: p.y }; if (sel) closeSheet(); }
+};
+box.addEventListener('pointerup', endPtr);
+box.addEventListener('pointercancel', endPtr);
+box.addEventListener('wheel', (e) => { e.preventDefault(); const p = rel(e); zoomAt(p.x, p.y, Math.exp(e.deltaY * 0.0016)); }, { passive: false });
+box.addEventListener('keydown', (e) => { const g = e.target.closest('.pin'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(g.dataset.id); } });
+const zoomBtn = (f) => { const w = Math.min(Math.max(cam.w * f, MINW), fitW), cx = cam.x + cam.w / 2, cy = cam.y + camH() / 2; animateTo({ x: cx - w / 2, y: cy - camH(w) / 2, w }, 220); };
+$('#zin').onclick = () => zoomBtn(0.55);
+$('#zout').onclick = () => zoomBtn(1.8);
+$('#zreset').onclick = resetView;
+
+new ResizeObserver(() => {
+  const r = box.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const first = W === 1, z = fitW / cam.w, cx = cam.x + cam.w / 2, cy = cam.y + camH() / 2;
+  W = r.width; H = r.height; fitW = fit();
+  if (first) { cam = home(); }
+  else { cam.w = fitW / z; cam.x = cx - cam.w / 2; cam.y = cy - camH() / 2; }
+  lastPinW = 0; apply();
+}).observe(box);
+
+/* ---------- יעד קרוב: קונה / כספומט ---------- */
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const GOODS = ['drugs', 'jewelry', 'bills', 'mixed'];
+function routesFor(p) {
+  if (!p.loot) return [];
+  const ch = effCh(p), out = [];
+  const pick = (need, kind, why) => {
+    const c = DEST.filter((d) => d.layer === 'buyer' && openAt(d, ch) && need.some((n) => (d.buys[n] || 0) > 0));
+    if (!c.length) return;
+    const score = (d) => Math.max(...need.map((n) => d.buys[n] || 0));
+    const near = c.reduce((a, b) => dist(p, a) <= dist(p, b) ? a : b);
+    const best = c.reduce((a, b) => score(a) > score(b) || (score(a) === score(b) && dist(p, a) <= dist(p, b)) ? a : b);
+    out.push({ kind, why, near, best, score });
+  };
+  const goods = p.loot.filter((l) => GOODS.includes(l));
+  if (goods.length) pick(goods, 'goods', goods.map((l) => LOOT[l].n).join(', '));
+  if (p.loot.includes('card')) pick(['card'], 'card', 'קלף אספנות');
+  if (p.loot.includes('car')) pick(['car'], 'car', 'רכב');
+  if (p.loot.includes('cash')) {
+    const dep = [...DEST.filter((d) => d.layer === 'atm' && openAt(d, Math.max(ch, d.ch))), ...P.filter((q) => q.cat === 'bank')];
+    const near = dep.reduce((a, b) => dist(p, a) <= dist(p, b) ? a : b);
+    out.push({ kind: 'cash', why: 'מזומן להפקדה', near, best: near, score: () => 0 });
+  }
+  return out;
+}
+function showRoute(p, to) {
+  trip = { from: p.id, to: to.id };
+  const t = byId(to.id);
+  if (t && !vis(t)) { layersOn.add(t.layer); store.set('vcsLayers', [...layersOn]); drawFilters(); }
+  drawPins(); focusOn([p, to], 1);
+}
+
+/* ---------- Bottom sheet ---------- */
+const shbody = $('#shbody');
+const stars = (n) => `<span class="stars" aria-label="${n} מתוך 5">${[1, 2, 3, 4, 5].map((i) => `<svg class="ico ${i <= n ? 'on' : 'off'}"><use href="#i-star"/></svg>`).join('')}</span>`;
+function sheetHTML(p) {
+  const L = LAYER[p.layer], isDest = p.layer === 'buyer' || p.layer === 'atm';
+  const head = `<div class="shhead"><div><span class="ltag" style="--c:${L.c}"><svg class="ico sm"><use href="#i-${iconOf(p)}"/></svg>${p.cat ? CAT[p.cat].n : L.n}</span>
+      <h3 id="shTitle">${p.name}</h3><div class="foot">${p.area}</div></div>
+      <button class="iconbtn x" id="shClose" aria-label="סגירה"><svg class="ico lg"><use href="#i-close"/></svg></button></div>`;
+  if (isDest) {
+    const rows = p.buys ? Object.entries(p.buys).filter(([k, v]) => v > 0).map(([k, v]) => `<tr><td>${ic(LOOT[k].i)} ${LOOT[k].n}</td><td class="r${v}">${RATE[v]}</td></tr>`).join('') : '';
+    return head + `<div class="facts">
+      <div class="fact"><div class="k">${ic('calendar')}זמין</div><div class="v">${chTxt(p)}</div></div>
+      <div class="fact"><div class="k">${ic('cash')}תשלום</div><div class="v">${p.pay === 'instant' ? 'מיידי, במקום' : p.pay === 'dropbox' ? 'תיבת מסירה, למחרת' : 'הפקדה ל-BuckMe'}</div></div>
+      <div class="fact wide"><div class="k">${ic('flag')}נפתח אחרי</div><div class="v">${p.unlock}</div></div></div>
+      ${rows ? `<table class="buys"><thead><tr><th>מה קונה</th><th>מחיר</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
+      <div class="tipbox">${ic('sun')}<span>${p.tip}</span></div>
+      <div class="src">מקורות: ${p.src.map((k) => `<a href="${S[k][1]}" target="_blank" rel="noopener">${S[k][0]}</a>`).join(' · ')}</div>`;
+  }
+  const q = p.vault ? VAULT : p, isDone = done.has(p.id);
+  const needs = (p.needs || []).map((g) => `<span class="${missing.has(g) ? 'missing' : ''}">${ic(NEEDS[g].i)}${NEEDS[g].n}</span>`).join('') || 'אין';
   let n = 0;
   const sec = (t, a, icon) => { const s = n + 1; n += a.length; return `<div class="sec"><h4><i>${ic(icon)}</i>${t}</h4><ol start="${s}">${a.map((x) => `<li>${x}</li>`).join('')}</ol></div>`; };
-  el.innerHTML = `<span class="tag ctag" style="background:${C.c}">${ic(C.i)}${C.n}</span>
-    <h3>${p.name}</h3><div class="foot">${p.area}</div>
-    <div style="margin-top:12px"><span class="amt">${amtTxt(p)}</span></div>
-    <div class="meta"><span class="tag">${ic('calendar')}${chTxt(p)}</span><span class="tag">${ic('alert')}סיכון: ${p.risk}</span></div>
-    <p style="margin:0">${p.how}</p>
-    ${sec('לפני שיוצאים', q.prep, 'pack')}${sec('איך מגיעים', q.go, 'route')}${sec('בשטח, שלב אחרי שלב', q.dodo, 'target')}${sec('יציאה, מכירה ושמירה על הכסף', q.out, 'exit')}
+  const rts = routesFor(p);
+  return head + `<div class="shval"><span class="amt">${amtTxt(p)}</span></div>
+    <div class="facts">
+      <div class="fact"><div class="k">${ic('bag')}סוג השלל</div><div class="v">${p.loot.map((l) => `<span>${ic(LOOT[l].i)}${LOOT[l].n}</span>`).join('')}</div></div>
+      <div class="fact"><div class="k">${ic('alert')}סיכון משטרתי${p.heatEst ? ' (הערכה)' : ''}</div><div class="v">${stars(p.heat)}</div></div>
+      <div class="fact"><div class="k">${ic('pack')}ציוד נדרש</div><div class="v">${needs}</div></div>
+      <div class="fact"><div class="k">${ic('calendar')}זמין</div><div class="v">${chTxt(p)}</div></div>
+    </div>
+    <div class="tipbox">${ic('sun')}<span><b>טיפ:</b> ${p.tip}</span></div>
+    <div class="bigacts">
+      <button class="btn ${isDone ? 'done' : 'ok'}" id="shDone">${ic('check')}${isDone ? 'בוצע ✓ (ביטול)' : 'סמן כבוצע'}</button>
+      <button class="btn alt" id="shNear"${rts.length ? '' : ' disabled'}>${ic('nav')}קונה / כספומט קרוב</button>
+    </div>
+    <div class="near" id="near">${rts.map((r, i) => `<div style="margin-top:${i ? 10 : 0}px"><div class="foot">${r.why}:</div>
+      <div>הכי קרוב: <b>${r.near.name}</b>${r.kind !== 'cash' ? ` · מחיר ${RATE[r.score(r.near)]}` : ''} <button class="pill" data-to="${r.near.id}">${ic('nav')}הצג</button></div>
+      ${r.best.id !== r.near.id ? `<div style="margin-top:6px">הכי משתלם: <b>${r.best.name}</b> · מחיר ${RATE[r.score(r.best)]} <button class="pill" data-to="${r.best.id}">${ic('nav')}הצג</button></div>` : ''}</div>`).join('')}
+      <div class="foot" style="margin-top:8px">לפי הפרק שבחרתם. המרחק נמדד על המפה הסכמטית, ולכן הוא בקירוב.${rts.some((r) => r.kind === 'car') ? ' אפשר למכור רכבים גם בכל Pay n Spray.' : ''}</div></div>
+    <p style="margin:14px 0 0">${p.how}</p>
     ${p.warn ? `<div class="warn">${ic('alert')}<span>${p.warn}</span></div>` : ''}
-    <div class="acts"><button class="btn ${done.has(p.id) ? 'alt' : 'ok'}" id="tog">${ic('check')}${done.has(p.id) ? 'בטל סימון' : 'סמן שלקחתי'}</button><button class="btn alt" id="cls">${ic('close')}סגור</button></div>
+    <details class="guide"><summary>${ic('book')}המדריך המלא, שלב אחרי שלב<svg class="ico chev"><use href="#i-chev"/></svg></summary>
+      ${sec('לפני שיוצאים', q.prep, 'pack')}${sec('איך מגיעים', q.go, 'route')}${sec('בשטח, שלב אחרי שלב', q.dodo, 'target')}${sec('יציאה, מכירה ושמירה על הכסף', q.out, 'exit')}
+    </details>
     <div class="src">מקורות: ${p.src.map((k) => `<a href="${S[k][1]}" target="_blank" rel="noopener">${S[k][0]}</a>`).join(' · ')}</div>`;
-  $('#tog').onclick = () => { done.has(p.id) ? done.delete(p.id) : done.add(p.id); saveDone(); render(); };
-  $('#cls').onclick = () => { sel = null; render(); };
 }
-
-function render() { drawMap(); drawList(); drawPanel(); drawStats(); }
-function pick(id) {
-  sel = id; render();
-  if (innerWidth <= 860) $('#panel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+function renderSheet() {
+  const p = byId(sel); if (!p) return;
+  shbody.innerHTML = sheetHTML(p);
+  $('#shClose').onclick = closeSheet;
+  const d = $('#shDone');
+  if (d) d.onclick = () => { done.has(p.id) ? done.delete(p.id) : done.add(p.id); saveDone(); if (hideDone && done.has(p.id)) { closeSheet(); } else renderSheet(); drawPins(); drawList(); };
+  const nb = $('#shNear');
+  if (nb) nb.onclick = () => { const box2 = $('#near'); box2.classList.add('show'); const r = routesFor(p)[0]; if (r) showRoute(p, r.near); box2.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); };
+  shbody.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => showRoute(p, byId(b.dataset.to)); });
 }
+let sheetH = 0.55;
+function setSheetH(f) { sheetH = f; sheet.style.setProperty('--sh', (f * 100).toFixed(1) + 'dvh'); }
+function select(id) {
+  sel = id; trip = null; setSheetH(0.55); renderSheet();
+  sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+  shbody.scrollTop = 0; drawPins(); focusOn([byId(id)]);
+}
+function closeSheet() {
+  sel = null; trip = null; sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); drawPins();
+}
+/* גרירת הכרטיסייה */
+{
+  const grab = $('#grab'); let d = null;
+  grab.addEventListener('pointerdown', (e) => { try { grab.setPointerCapture(e.pointerId); } catch (err) {} d = { y: e.clientY, h: sheet.getBoundingClientRect().height }; sheet.classList.add('drag'); });
+  grab.addEventListener('pointermove', (e) => { if (!d) return; const h = Math.max(80, d.h - (e.clientY - d.y)); sheet.style.setProperty('--sh', h + 'px'); });
+  const up = (e) => {
+    if (!d) return; sheet.classList.remove('drag');
+    const h = d.h - (e.clientY - d.y), f = h / innerHeight, moved = Math.abs(e.clientY - d.y); d = null;
+    if (moved < 6) { setSheetH(sheetH > 0.6 ? 0.55 : 0.9); return; }
+    if (f < 0.3) closeSheet(); else setSheetH(f > 0.7 ? 0.9 : 0.55);
+  };
+  grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel && !drawer.classList.contains('open')) closeSheet(); });
 
-/* ---------- סינון ---------- */
-$('#cats').innerHTML = Object.entries(CAT).map(([k, v]) => `<button class="chip cat" data-c="${k}" aria-pressed="true" style="--c:${v.c}">${ic(v.i)}${v.n}</button>`).join('');
-$('#cats').onclick = (e) => {
-  const b = e.target.closest('[data-c]'); if (!b) return;
-  const k = b.dataset.c; cat.has(k) ? cat.delete(k) : cat.add(k); b.setAttribute('aria-pressed', cat.has(k));
-  if (sel && !cat.has(P.find((q) => q.id === sel).cat)) sel = null; render();
-};
-const chs = $('#chs');
-const drawCh = () => {
-  chs.innerHTML = CHS.map(([v, t]) => `<button class="chip" data-ch="${v}" aria-pressed="${v === maxCh}">${t}</button>`).join('');
+/* ---------- סרגל פילטרים ---------- */
+function drawFilters() {
+  $('#layerChips').innerHTML = Object.entries(LAYER).map(([k, L]) => `<button class="q lay" data-l="${k}" aria-pressed="${layersOn.has(k)}" style="--c:${L.c}"><span class="sw ${L.shape}"></span>${L.s}</button>`).join('');
+  $('#gearChips').innerHTML = Object.entries(NEEDS).map(([k, g]) => `<button class="q gear" data-g="${k}" aria-pressed="${missing.has(k)}" title="הסתר מקומות שדורשים ${g.n}">${ic(g.i)}${g.n}</button>`).join('');
+  $('#hideDone').setAttribute('aria-pressed', hideDone);
+  $('#chLbl').textContent = maxCh === 9 ? 'כל הפרקים' : maxCh === 6 ? 'סיימתי' : 'פרק ' + maxCh;
+  $('#chs').innerHTML = CHS.map(([v, t]) => `<button class="chip" data-ch="${v}" aria-pressed="${v === maxCh}">${t}</button>`).join('');
   $('#chnote').innerHTML = NOTE[maxCh];
+}
+const refresh = () => {
+  if (sel && !vis(byId(sel))) closeSheet();
+  if (trip && !vis(byId(trip.to))) trip = null;
+  drawFilters(); drawPins(); drawList(); drawStats(); if (sel) renderSheet();
 };
-chs.onclick = (e) => {
-  const b = e.target.closest('[data-ch]'); if (!b) return;
-  maxCh = +b.dataset.ch; store.set('gta6ch', maxCh);
-  if (sel && !vis(P.find((q) => q.id === sel))) sel = null; drawCh(); render();
-};
-$('#hideDone').onclick = (e) => { hide = !hide; e.currentTarget.setAttribute('aria-pressed', hide); render(); };
-const zoom = $('#zoom');
-zoom.innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" aria-pressed="${k === 'all'}">${v[0]}</button>`).join('');
-zoom.onclick = (e) => {
-  const b = e.target.closest('[data-v]'); if (!b) return;
-  svg.setAttribute('viewBox', VIEWS[b.dataset.v][1]);
-  zoom.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
-};
-svg.addEventListener('click', (e) => { const g = e.target.closest('.mk'); if (g) pick(g.dataset.id); });
-svg.addEventListener('keydown', (e) => { const g = e.target.closest('.mk'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.id); } });
-$('#list').onclick = (e) => { const b = e.target.closest('.row'); if (b) { pick(b.dataset.id); if (innerWidth > 860) $('.stage').scrollIntoView({ block: 'start' }); } };
+$('#qbar').addEventListener('click', (e) => {
+  const l = e.target.closest('[data-l]'), g = e.target.closest('[data-g]'), c = e.target.closest('[data-ch]');
+  if (l) { const k = l.dataset.l; layersOn.has(k) ? layersOn.delete(k) : layersOn.add(k); store.set('vcsLayers', [...layersOn]); refresh(); }
+  else if (g) { const k = g.dataset.g; missing.has(k) ? missing.delete(k) : missing.add(k); store.set('vcsMissing', [...missing]); refresh(); }
+  else if (c) { maxCh = +c.dataset.ch; store.set('gta6ch', maxCh); refresh(); toggleCh(false); }
+  else if (e.target.closest('#hideDone')) { hideDone = !hideDone; store.set('vcsHideDone', hideDone); refresh(); }
+  else if (e.target.closest('#chBtn')) toggleCh();
+});
+function toggleCh(o) {
+  const pop = $('#chPop'), open = o === undefined ? pop.hidden : o;
+  pop.hidden = !open; $('#chBtn').setAttribute('aria-expanded', open);
+}
+
+/* ---------- רשימה וסטטיסטיקה ---------- */
+function drawList() {
+  const pts = P.filter(vis).sort((a, b) => val(b) - val(a));
+  $('#list').innerHTML = pts.length ? pts.map((p) => `<button class="row${done.has(p.id) ? ' done' : ''}" data-id="${p.id}" style="--c:${LAYER[p.layer].c}">
+    <span class="ci">${ic(iconOf(p))}</span>
+    <span><span class="n">${p.name}</span><small>${p.area} · ${chTxt(p)}</small></span>
+    <span class="v">${done.has(p.id) ? ic('check', 'ico chk') : (p.each ? 'עד ' + fmt(p.max) : fmt(val(p)) + (p.plus || p.max > p.min ? '+' : ''))}</span></button>`).join('')
+    : '<p class="foot">אין מקומות שמתאימים לסינון.</p>';
+}
+function drawStats() {
+  const v = P.filter((q) => vis(q) && !q.each);
+  const tot = v.reduce((s, q) => s + val(q), 0), left = v.filter((q) => !done.has(q.id)).reduce((s, q) => s + val(q), 0);
+  $('#stats').innerHTML = `<div class="stat"><b>${fmt(tot)}+</b><span>במקומות שמוצגים</span></div>
+    <div class="stat"><b>${v.filter((q) => done.has(q.id)).length}/${v.length}</b><span>סימנתם כבוצע</span></div>
+    <div class="stat"><b>${fmt(left)}</b><span>עוד מחכה לכם</span></div>`;
+}
+$('#list').onclick = (e) => { const b = e.target.closest('.row'); if (b) { $('#mapwrap').scrollIntoView({ block: 'start' }); select(b.dataset.id); } };
 $('#extra').innerHTML = EXTRA.map((r) => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td class="num">${r[3]}</td></tr>`).join('');
+document.querySelector('.more').onclick = (e) => { e.preventDefault(); $('#listSec').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); };
 
 /* ---------- אודות + גרסאות ---------- */
 const cnt = (c) => P.filter((p) => p.cat === c).length;
 $('#aboutCounts').innerHTML = [
-  `${cnt('stash')} מחבואים וכספות`, `${cnt('gang')} מבצעי כנופיות`, `${cnt('bank')} נקודות בנק עם 8 כספות`,
+  `${cnt('stash')} מחבואים וכספות`, `${cnt('gang')} מבצעי כנופיות`, `${cnt('bank')} נקודות בנק עם 8 כספות`, `${DEST.filter((d) => d.layer === 'buyer').length} קונים ונקודות מסירה`, 'כספומט מאומת אחד, וכל בנק כנקודת הפקדה',
   cnt('car') === 1 ? 'רכב יוקרה אחד למכירה' : `${cnt('car')} רכבי יוקרה למכירה`, cnt('glitch') === 1 ? 'גליץ\' כסף אחד שנבדק' : `${cnt('glitch')} גליצ'ים שנבדקו`, `${EXTRA.length} שיטות רווח בלי מיקום קבוע`
 ].map((t) => `<li>${t}</li>`).join('');
 $('#aboutSrc').innerHTML = Object.values(S).map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('');
@@ -233,6 +477,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   });
 }
 
-drawCh();
-render();
+drawFilters();
+drawList();
+drawStats();
 }
