@@ -1,12 +1,16 @@
-// Service worker: האפליקציה עובדת גם בלי אינטרנט אחרי הביקור הראשון.
-// בכל שינוי בקבצים — העלו את מספר הגרסה כדי שהמשתמשים יקבלו את העדכון.
-const VERSION = 'v4';
-const CACHE = `gta6-money-map-${VERSION}`;
+// Service worker של Vice City Secrets: האפליקציה עובדת גם בלי אינטרנט אחרי הביקור הראשון.
+// מספר הגרסה מגיע מ-js/version.js — העלאת גרסה שם מרעננת את המטמון אצל כולם.
+importScripts('js/version.js');
+const CACHE = `vice-city-secrets-${APP.version}`;
 // נתיבים יחסיים — עובד גם בתת-תיקייה של GitHub Pages
 const CORE = [
   './',
   'index.html',
   'manifest.webmanifest',
+  'css/app.css',
+  'js/version.js',
+  'js/data.js',
+  'js/app.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/maskable-512.png',

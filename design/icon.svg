@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a0a33"/><stop offset=".42" stop-color="#4a1660"/>
+      <stop offset=".62" stop-color="#c8327a"/><stop offset=".66" stop-color="#ff7a5c"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe07a"/><stop offset=".55" stop-color="#ff9a4a"/><stop offset="1" stop-color="#ff4fa3"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#173a63"/><stop offset="1" stop-color="#0a1a33"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ff0e2"/><stop offset="1" stop-color="#1fb5c9"/>
+    </linearGradient>
+    <clipPath id="sunclip"><circle cx="256" cy="300" r="132"/></clipPath>
+    <mask id="stripes">
+      <rect width="512" height="512" fill="#fff"/>
+      <rect x="0" y="296" width="512" height="7" fill="#000"/><rect x="0" y="314" width="512" height="9" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".7"><circle cx="90" cy="80" r="3"/><circle cx="160" cy="130" r="2"/><circle cx="410" cy="70" r="2.5"/><circle cx="450" cy="150" r="2"/><circle cx="330" cy="40" r="2"/></g>
+  <g mask="url(#stripes)"><circle cx="256" cy="300" r="132" fill="url(#sun)"/></g>
+  <rect y="332" width="512" height="180" fill="url(#sea)"/>
+  <g fill="#ff6aa8" opacity=".75"><rect x="150" y="350" width="212" height="6" rx="3"/><rect x="185" y="374" width="142" height="5" rx="2.5"/><rect x="215" y="396" width="82" height="4" rx="2"/></g>
+  <!-- palm -->
+  <g fill="#12061f">
+    <path d="M108 512 C112 430 118 360 136 286 L146 288 C132 360 128 430 128 512 Z"/>
+    <path d="M140 290 C110 250 60 250 22 272 C64 262 104 270 134 300 Z"/>
+    <path d="M140 290 C118 236 74 214 34 214 C78 230 112 256 132 298 Z"/>
+    <path d="M142 288 C150 236 184 206 226 200 C192 220 166 250 150 296 Z"/>
+    <path d="M142 290 C182 262 234 262 268 288 C228 276 188 280 150 300 Z"/>
+    <path d="M140 288 C138 246 112 214 86 196 C118 228 130 258 134 296 Z"/>
+  </g>
+  <!-- pin -->
+  <g transform="translate(330 150)">
+    <path d="M60 0 C93 0 120 27 120 60 C120 104 60 168 60 168 C60 168 0 104 0 60 C0 27 27 0 60 0 Z" fill="#12061f" opacity=".35" transform="translate(6 8)"/>
+    <path d="M60 0 C93 0 120 27 120 60 C120 104 60 168 60 168 C60 168 0 104 0 60 C0 27 27 0 60 0 Z" fill="url(#pin)"/>
+    <path d="M60 6 C90 6 114 30 114 60 C114 64 113.6 68 112.8 72 C108 40 86 18 58 16 C40 16 22 26 12 42 C20 20 38 6 60 6 Z" fill="#fff" opacity=".35"/>
+    <circle cx="60" cy="60" r="26" fill="#12061f"/>
+    <text x="60" y="72" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#ffe07a">$</text>
+  </g>
+</svg>

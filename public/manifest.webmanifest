@@ -1,15 +1,15 @@
 {
-  "name": "מפת הכסף של GTA 6",
-  "short_name": "כסף GTA 6",
-  "description": "מפה אינטראקטיבית של כל מקום ששווה 5,000$ ומעלה ב-GTA 6, עם מדריך שלב אחרי שלב",
+  "name": "Vice City Secrets",
+  "short_name": "VC Secrets",
+  "description": "Vice City Secrets — מפה אינטראקטיבית של כל מקום ב-GTA 6 ששווה 5,000$ ומעלה, עם מדריך שלב אחרי שלב",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#fff8ee",
-  "theme_color": "#2a9bab",
+  "background_color": "#140a26",
+  "theme_color": "#140a26",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -27,5 +27,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./"
 }
