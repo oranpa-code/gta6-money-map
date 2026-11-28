@@ -20,6 +20,8 @@
 - `public/js/data.js` — כל התוכן: `CAT`, `S` (מקורות), `P` (מקומות כסף), `DEST` (קונים וכספומטים), `VAULT`, `EXTRA`, `CHS`, `NOTE`, `LAYER`, `LOOT`, `NEEDS`, `RATE`
 - `public/js/app.js` — לוגיקה
 - `design/icon.svg` — מקור האייקון; PNG-ים ב-`public/icons/` מרונדרים ממנו
+- `public/images/spots/` — תמונות הנקודות: `<id>-map.webp` (נוצרות אוטומטית) ו-`<id>-location.webp` (צילומי מסך של המשתמש מהמשחק)
+- `tools/render-map-images.py` — מייצר מחדש את תמונות המפה (`CHROME=/usr/bin/google-chrome python3 tools/render-map-images.py [id...]`)
 
 ## כללים
 - כל הנתיבים יחסיים (האתר יושב בתת-תיקייה).
@@ -27,4 +29,9 @@
 - כל נקודה חדשה ב-`P` צריכה: `layer` (ops/stash), `cat`, `ch` (+`chEnd` אם נעלמת), `x`/`y` (0–1000), `min`/`max`, `loot` (מתוך `LOOT`), `heat` 0–5 (+`heatEst:1` אם זו הערכה), `needs` (מתוך `NEEDS`, רק אם יש מקור), `tip` (שורה אחת), `prep`, `go`, `dodo`, `out`, `src` עם מקור אמיתי.
 - כל יעד חדש ב-`DEST` צריך: `layer` (buyer/atm), `ch`, `chEnd` אם רלוונטי, `buys` (3 גבוה / 2 נמוך / 1 נמוך מאוד), `pay` (instant/dropbox), `unlock`, `tip`, `src`. לא מוסיפים כספומטים בלי מקור שמאמת את המיקום.
 - המפה ניתנת לגרירה וזום (`cam` ב-`app.js`); הסיכות מצוירות מחדש לפי הזום כדי לשמור על גודל קבוע במסך.
+- לכל נקודה (ב-`P` וב-`DEST`) גם: `nav` (`landmark`, `approach`, `look` — רק עובדות ממקור; שדה בלי מקור משמיטים) ו-`images` (`{src, type:'map'|'location', caption}`).
+- נקודה חדשה או מיקום שזז → מריצים את `tools/render-map-images.py <id>` ומקמטים את ה-webp.
+- תמונות "מבט בשטח": רק צילומי מסך שהמשתמש צילם בעצמו. לא מורידים צילומים מאתרי מדריכים או מ-Rockstar. המרה: webp, רוחב 1280, איכות ~78, שם `<id>-location.webp`.
+- ה-service worker טוען את `data.js` ושומר במטמון כל תמונה שמוגדרת ב-`images` — אין צורך לעדכן אותו כשמוסיפים תמונה.
+- מצב מפתח (מציג שם קובץ חסר): localhost או `?dev=1` (כיבוי: `?dev=0`).
 - לא להשתמש בלוגו, בפונט או בגרפיקה הרשמיים של המשחק.

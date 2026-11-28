@@ -1,6 +1,6 @@
 // Service worker של Vice City Secrets: האפליקציה עובדת גם בלי אינטרנט אחרי הביקור הראשון.
 // מספר הגרסה מגיע מ-js/version.js — העלאת גרסה שם מרעננת את המטמון אצל כולם.
-importScripts('js/version.js');
+importScripts('js/version.js', 'js/data.js');
 const CACHE = `vice-city-secrets-${APP.version}`;
 // נתיבים יחסיים — עובד גם בתת-תיקייה של GitHub Pages
 const CORE = [
@@ -19,8 +19,14 @@ const CORE = [
 ];
 const INDEX = new URL('index.html', self.registration.scope).href;
 
+// כל התמונות שמוגדרות בנקודות (images/spots/*.webp). קובץ שעוד לא קיים פשוט מדולג.
+const IMAGES = [...P, ...DEST].flatMap((p) => (p.images || []).map((m) => m.src));
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(async (c) => {
+    await c.addAll(CORE);
+    await Promise.all(IMAGES.map((src) => c.add(src).catch(() => {})));
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

@@ -227,6 +227,22 @@ new ResizeObserver(() => {
   lastPinW = 0; apply();
 }).observe(box);
 
+
+/* ---------- מצב רינדור לתמונות המפה (tools/render-map-images.py) ---------- */
+if (new URLSearchParams(location.search).has('render')) {
+  document.documentElement.classList.add('render');
+  window.__vcsShot = (id) => {
+    const p = byId(id); sel = id; trip = null;
+    for (const k of Object.keys(LAYER)) layersOn.add(k);
+    maxCh = 9; hideDone = false; missing.clear(); done.clear();
+    const w = 560; cam = { x: p.x - w / 2, y: p.y - camH(w) / 2, w }; lastPinW = 0; apply();
+    const k = cam.w / W, t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', p.x); t.setAttribute('y', p.y - 34 * k); t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'shotlbl');
+    t.style.fontSize = 20 * k + 'px'; t.style.strokeWidth = 5 * k + 'px'; t.textContent = p.name; pinsG.appendChild(t);
+    return true;
+  };
+}
+
 /* ---------- יעד קרוב: קונה / כספומט ---------- */
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const GOODS = ['drugs', 'jewelry', 'bills', 'mixed'];
@@ -259,6 +275,122 @@ function showRoute(p, to) {
   drawPins(); focusOn([p, to], 1);
 }
 
+
+/* ---------- תמונות + ניווט סריק ---------- */
+/* מצב מפתח: מציג את שם הקובץ החסר. מופעל ב-localhost או עם ?dev=1 (וכבה עם ?dev=0) */
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has('dev')) store.set('vcsDev', q.get('dev') !== '0');
+}
+const DEV = /^(localhost|127\.|192\.168\.)/.test(location.hostname) || store.get('vcsDev', false);
+const imgsOf = (p) => p.images || [];
+function carouselHTML(p) {
+  const im = imgsOf(p); if (!im.length) return '';
+  return `<div class="car${im.length === 1 ? ' one' : ''}" id="car">${im.map((m, i) => `<figure class="slide" data-i="${i}">
+      <img src="${m.src}" alt="${m.caption}" loading="lazy" decoding="async" draggable="false">
+      <span class="itag ${m.type}">${ic(m.type === 'map' ? 'map' : 'camera')}${IMGTYPE[m.type]}</span>
+      <figcaption>${m.caption}</figcaption>
+      <div class="ph">${ic(m.type === 'map' ? 'map' : 'camera')}<b>${m.type === 'map' ? 'תמונת המפה עוד לא נוצרה' : 'עוד אין צילום מהשטח'}</b>
+        <span>${m.type === 'map' ? 'המפה הראשית למעלה מראה את המיקום.' : m.caption}</span>${DEV ? `<code>public/${m.src}</code>` : ''}</div>
+    </figure>`).join('')}</div>
+    ${im.length > 1 ? `<div class="dots" id="dots">${im.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}`;
+}
+function navHTML(p) {
+  const n = p.nav; if (!n) return '';
+  const rows = [['pin', 'אזור', p.area], ['flag', 'נקודת ציון', n.landmark], ['door', 'כניסה', n.approach], ['eye', 'איך מזהים', n.look]].filter((r) => r[2]);
+  return `<ol class="navl" aria-label="איך מגיעים">${rows.map(([i, k, v]) => `<li class="${i === 'eye' ? 'look' : ''}"><i>${ic(i)}</i><span><small>${k}</small><b>${v}</b></span></li>`).join('')}</ol>`;
+}
+function wireCarousel(p) {
+  const car = $('#car'); if (!car) return;
+  car.querySelectorAll('img').forEach((img) => {
+    const miss = () => img.closest('.slide').classList.add('missing');
+    if (img.complete && img.naturalWidth === 0) miss(); else img.addEventListener('error', miss, { once: true });
+  });
+  const dots = $('#dots');
+  if (dots) car.addEventListener('scroll', () => {
+    const i = Math.round(Math.abs(car.scrollLeft) / car.firstElementChild.getBoundingClientRect().width);
+    dots.querySelectorAll('i').forEach((d, j) => d.classList.toggle('on', j === Math.min(i, imgsOf(p).length - 1)));
+  }, { passive: true });
+  car.addEventListener('click', (e) => { const f = e.target.closest('.slide'); if (f && !f.classList.contains('missing')) openLB(p, +f.dataset.i); });
+}
+
+/* ---------- Lightbox עם זום בצביטה ---------- */
+const lb = $('#lb'), lbimg = $('#lbimg'), lbstage = $('#lbstage');
+let lbItems = [], lbI = 0, lt = { s: 1, x: 0, y: 0 };
+const lbApply = () => { lbimg.style.transform = `translate(${lt.x}px,${lt.y}px) scale(${lt.s})`; };
+function lbReset() { lt = { s: 1, x: 0, y: 0 }; lbApply(); }
+function lbShow(i) {
+  const ok = lbItems.filter((m) => !m.missing); if (!ok.length) return;
+  lbI = (i + ok.length) % ok.length; const m = ok[lbI];
+  lbimg.src = m.src; lbimg.alt = m.caption; lbReset();
+  $('#lbcap').innerHTML = `<span class="itag ${m.type}">${IMGTYPE[m.type]}</span>${m.caption}`;
+  $('#lbPrev').hidden = $('#lbNext').hidden = ok.length < 2;
+}
+let lbBack = null;
+function openLB(p, i) {
+  const slides = [...document.querySelectorAll('#car .slide')];
+  lbItems = imgsOf(p).map((m, j) => ({ ...m, missing: slides[j] && slides[j].classList.contains('missing') }));
+  const okIdx = lbItems.slice(0, i).filter((m) => !m.missing).length;
+  lbBack = document.activeElement; lb.hidden = false; lbShow(okIdx); $('#lbClose').focus();
+}
+function closeLB() { lb.hidden = true; lbimg.removeAttribute('src'); lbBack && lbBack.focus && lbBack.focus({ preventScroll: true }); }
+$('#lbClose').onclick = closeLB;
+$('#lbPrev').onclick = () => lbShow(lbI - 1);
+$('#lbNext').onclick = () => lbShow(lbI + 1);
+addEventListener('keydown', (e) => {
+  if (lb.hidden) return;
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); closeLB(); }
+  if (e.key === 'ArrowLeft') lbShow(lbI + 1); if (e.key === 'ArrowRight') lbShow(lbI - 1);
+}, true);
+{
+  const pt = new Map(); let g = null, tap = 0;
+  const pos = (e) => { const r = lbstage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  // מיקום התמונה בתוך הבמה (לפני טרנספורם)
+  const base = () => { const r = lbstage.getBoundingClientRect(), w = lbimg.offsetWidth, h = lbimg.offsetHeight; return { ox: (r.width - w) / 2, oy: (r.height - h) / 2, w, h, W: r.width, H: r.height }; };
+  const clampLB = () => {
+    const b = base();
+    if (lt.s <= 1) { lt = { s: 1, x: 0, y: 0 }; return; }
+    const sw = b.w * lt.s, sh = b.h * lt.s;
+    const lim = (v, size, view, off) => size <= view ? (view - size) / 2 - off : Math.min(-off, Math.max(view - size - off, v));
+    lt.x = lim(lt.x, sw, b.W, b.ox); lt.y = lim(lt.y, sh, b.H, b.oy);
+  };
+  const zoomTo = (s, px, py) => {
+    const b = base(), ns = Math.min(5, Math.max(1, s));
+    const ix = (px - b.ox - lt.x) / lt.s, iy = (py - b.oy - lt.y) / lt.s;
+    lt.x = px - b.ox - ix * ns; lt.y = py - b.oy - iy * ns; lt.s = ns; clampLB(); lbApply();
+  };
+  lbstage.addEventListener('pointerdown', (e) => {
+    try { lbstage.setPointerCapture(e.pointerId); } catch (err) {}
+    pt.set(e.pointerId, pos(e));
+    if (pt.size === 1) { const p = pos(e); g = { m: 'pan', sx: p.x, sy: p.y, x: lt.x, y: lt.y, moved: 0 }; }
+    if (pt.size === 2) { const [a, b] = [...pt.values()]; g = { m: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), s: lt.s, moved: 99 }; }
+  });
+  lbstage.addEventListener('pointermove', (e) => {
+    if (!pt.has(e.pointerId) || !g) return; pt.set(e.pointerId, pos(e));
+    if (g.m === 'pan' && pt.size === 1) {
+      const p = pos(e), dx = p.x - g.sx, dy = p.y - g.sy; g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+      if (lt.s > 1) { lt.x = g.x + dx; lt.y = g.y + dy; clampLB(); lbApply(); }
+      else { lbimg.style.transform = `translateX(${dx}px)`; }
+    } else if (g.m === 'pinch' && pt.size === 2) {
+      const [a, b] = [...pt.values()];
+      zoomTo(g.s * Math.hypot(a.x - b.x, a.y - b.y) / g.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+  });
+  const up = (e) => {
+    if (!pt.has(e.pointerId)) return; const p = pos(e); pt.delete(e.pointerId);
+    if (!g) return;
+    if (g.m === 'pinch') { if (!pt.size) g = null; else { const [q] = [...pt.values()]; g = { m: 'pan', sx: q.x, sy: q.y, x: lt.x, y: lt.y, moved: 99 }; } return; }
+    if (pt.size) return;
+    const dx = p.x - g.sx;
+    if (lt.s <= 1 && g.moved > 50) { lbApply(); lbShow(lbI + (dx < 0 ? 1 : -1)); g = null; return; }
+    if (lt.s <= 1) lbApply();
+    if (g.moved < 8) { const now = performance.now(); if (now - tap < 300) { zoomTo(lt.s > 1 ? 1 : 2.5, p.x, p.y); tap = 0; } else tap = now; }
+    g = null;
+  };
+  lbstage.addEventListener('pointerup', up); lbstage.addEventListener('pointercancel', up);
+  lbstage.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); zoomTo(lt.s * Math.exp(-e.deltaY * 0.002), p.x, p.y); }, { passive: false });
+}
+
 /* ---------- Bottom sheet ---------- */
 const shbody = $('#shbody');
 const stars = (n) => `<span class="stars" aria-label="${n} מתוך 5">${[1, 2, 3, 4, 5].map((i) => `<svg class="ico ${i <= n ? 'on' : 'off'}"><use href="#i-star"/></svg>`).join('')}</span>`;
@@ -269,7 +401,7 @@ function sheetHTML(p) {
       <button class="iconbtn x" id="shClose" aria-label="סגירה"><svg class="ico lg"><use href="#i-close"/></svg></button></div>`;
   if (isDest) {
     const rows = p.buys ? Object.entries(p.buys).filter(([k, v]) => v > 0).map(([k, v]) => `<tr><td>${ic(LOOT[k].i)} ${LOOT[k].n}</td><td class="r${v}">${RATE[v]}</td></tr>`).join('') : '';
-    return head + `<div class="facts">
+    return head + carouselHTML(p) + navHTML(p) + `<div class="facts">
       <div class="fact"><div class="k">${ic('calendar')}זמין</div><div class="v">${chTxt(p)}</div></div>
       <div class="fact"><div class="k">${ic('cash')}תשלום</div><div class="v">${p.pay === 'instant' ? 'מיידי, במקום' : p.pay === 'dropbox' ? 'תיבת מסירה, למחרת' : 'הפקדה ל-BuckMe'}</div></div>
       <div class="fact wide"><div class="k">${ic('flag')}נפתח אחרי</div><div class="v">${p.unlock}</div></div></div>
@@ -282,7 +414,7 @@ function sheetHTML(p) {
   let n = 0;
   const sec = (t, a, icon) => { const s = n + 1; n += a.length; return `<div class="sec"><h4><i>${ic(icon)}</i>${t}</h4><ol start="${s}">${a.map((x) => `<li>${x}</li>`).join('')}</ol></div>`; };
   const rts = routesFor(p);
-  return head + `<div class="shval"><span class="amt">${amtTxt(p)}</span></div>
+  return head + carouselHTML(p) + `<div class="shval"><span class="amt">${amtTxt(p)}</span></div>` + navHTML(p) + `
     <div class="facts">
       <div class="fact"><div class="k">${ic('bag')}סוג השלל</div><div class="v">${p.loot.map((l) => `<span>${ic(LOOT[l].i)}${LOOT[l].n}</span>`).join('')}</div></div>
       <div class="fact"><div class="k">${ic('alert')}סיכון משטרתי${p.heatEst ? ' (הערכה)' : ''}</div><div class="v">${stars(p.heat)}</div></div>
@@ -308,6 +440,7 @@ function sheetHTML(p) {
 function renderSheet() {
   const p = byId(sel); if (!p) return;
   shbody.innerHTML = sheetHTML(p);
+  wireCarousel(p);
   $('#shClose').onclick = closeSheet;
   const d = $('#shDone');
   if (d) d.onclick = () => { done.has(p.id) ? done.delete(p.id) : done.add(p.id); saveDone(); if (hideDone && done.has(p.id)) { closeSheet(); } else renderSheet(); drawPins(); drawList(); };
@@ -338,7 +471,7 @@ function closeSheet() {
   };
   grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
 }
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel && !drawer.classList.contains('open')) closeSheet(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel && lb.hidden && !drawer.classList.contains('open')) closeSheet(); });
 
 /* ---------- סרגל פילטרים ---------- */
 function drawFilters() {

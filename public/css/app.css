@@ -275,3 +275,44 @@ main[data-view=main]{padding:0}
   .mapwrap{height:calc(100dvh - var(--top) - 3px - 48px)}
 }
 @media(max-width:600px){.shhead h3{font-size:30px}.facts{gap:6px}}
+
+/* ================= v3.1: תמונות, Lightbox, ניווט סריק ================= */
+.car{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:10px -18px 0;padding:0 18px;overscroll-behavior-x:contain}
+.car::-webkit-scrollbar{display:none}
+.slide{flex:0 0 88%;scroll-snap-align:center;margin:0;position:relative;border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--line);aspect-ratio:16/10;cursor:zoom-in}
+.car.one .slide{flex-basis:100%}
+.slide img{width:100%;height:100%;object-fit:cover;display:block}
+.itag{position:absolute;top:8px;inset-inline-start:8px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#140a26d9;color:var(--ink);display:inline-flex;gap:5px;align-items:center;backdrop-filter:blur(4px)}
+.itag .ico{width:13px;height:13px}
+.itag.map{color:var(--teal)}.itag.location{color:var(--sun)}
+.slide figcaption{position:absolute;inset-inline:0;bottom:0;padding:22px 12px 9px;font-size:14px;background:linear-gradient(#0000,#0d0518e6);color:var(--ink)}
+.ph{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:14px;background:repeating-linear-gradient(135deg,#22143b 0 14px,#26173f 14px 28px);cursor:default}
+.slide.missing{cursor:default}.slide.missing .ph{display:flex}.slide.missing img,.slide.missing figcaption{display:none}
+.ph .ico{width:34px;height:34px;color:var(--mute)}
+.ph b{font-size:15px}.ph span{font-size:13px;color:var(--mute);max-width:30ch}
+.ph code{font-family:ui-monospace,monospace;font-size:12px;direction:ltr;background:#0d0518;color:var(--sun);border:1px dashed #6b5a2a;border-radius:8px;padding:4px 8px;margin-top:4px;user-select:all;word-break:break-all}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--pink);width:18px;border-radius:4px}
+.navl{list-style:none;margin:12px 0 4px;padding:0;display:grid;gap:6px}
+.navl li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:17px;line-height:1.35}
+.navl li i{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--card2);color:var(--teal);font-style:normal}
+.navl li small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.navl li b{font-weight:700}
+.navl li.look i{color:var(--sun)}
+/* Lightbox */
+.lb{position:fixed;inset:0;z-index:60;background:#05020bf5;display:flex;flex-direction:column}
+.lbstage{flex:1;position:relative;overflow:hidden;touch-action:none;display:grid;place-items:center}
+.lbstage img{max-width:100%;max-height:100%;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}
+.lbbar{display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0d0518}
+.lbbtn{width:52px;height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer;flex:none}
+#lbClose{background:var(--pink);border-color:var(--pink)}
+.lbcap{flex:1;font-size:15px}.lbcap .itag{position:static;margin-inline-end:6px}
+.lbnav{display:flex;gap:6px}
+.lb .lbtop{position:absolute;top:calc(10px + env(safe-area-inset-top));inset-inline-end:10px}
+
+/* מצב רינדור לתמונות המפה */
+.render .top,.render .qbar,.render .fab,.render .mapnote,.render .more,.render .toast{display:none!important}
+.render .mapwrap{height:100vh}
+.render .pin.sel .ring{animation:none}
+.shotlbl{font-family:Rubik,sans-serif;font-weight:800;fill:#fff;paint-order:stroke;stroke:#0d0518;stroke-linejoin:round}
+.shval .amt{white-space:normal;font-size:clamp(34px,9vw,52px);line-height:1}
