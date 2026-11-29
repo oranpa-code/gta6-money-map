@@ -132,6 +132,7 @@ function shapePath(kind, r) {
   if (kind === 'diamond') return `<path class="body" d="M0 ${-d}L${d} 0L0 ${d}L${-d} 0Z"/>`;
   if (kind === 'square') return `<rect class="body" x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.32}"/>`;
   if (kind === 'hex') { const a = r * 1.12; return `<path class="body" d="M${-a / 2} ${-a * 0.87}H${a / 2}L${a} 0L${a / 2} ${a * 0.87}H${-a / 2}L${-a} 0Z"/>`; }
+  if (kind === 'triangle') { const a = r * 1.35; return `<path class="body" d="M0 ${-a}L${a * 0.95} ${a * 0.68}H${-a * 0.95}Z" stroke-linejoin="round"/>`; }
   return `<circle class="body" r="${r * 1.05}"/>`;
 }
 function drawPins() {
@@ -297,7 +298,7 @@ function carouselHTML(p) {
 }
 function navHTML(p) {
   const n = p.nav; if (!n) return '';
-  const rows = [['pin', 'אזור', p.area], ['flag', 'נקודת ציון', n.landmark], ['door', 'כניסה', n.approach], ['eye', 'איך מזהים', n.look]].filter((r) => r[2]);
+  const rows = [['pin', 'אזור', p.area], ['flag', 'נקודת ציון', n.landmark !== p.area ? n.landmark : ''], ['door', 'כניסה', n.approach], ['eye', 'איך מזהים', n.look]].filter((r) => r[2]);
   return `<ol class="navl" aria-label="איך מגיעים">${rows.map(([i, k, v]) => `<li class="${i === 'eye' ? 'look' : ''}"><i>${ic(i)}</i><span><small>${k}</small><b>${v}</b></span></li>`).join('')}</ol>`;
 }
 function wireCarousel(p) {
@@ -409,7 +410,7 @@ function sheetHTML(p) {
       <div class="tipbox">${ic('sun')}<span>${p.tip}</span></div>
       <div class="src">מקורות: ${p.src.map((k) => `<a href="${S[k][1]}" target="_blank" rel="noopener">${S[k][0]}</a>`).join(' · ')}</div>`;
   }
-  const q = p.vault ? VAULT : p, isDone = done.has(p.id);
+  const q = p.vault ? VAULT : p.guide ? GUIDES[p.guide] : p, isDone = done.has(p.id);
   const needs = (p.needs || []).map((g) => `<span class="${missing.has(g) ? 'missing' : ''}">${ic(NEEDS[g].i)}${NEEDS[g].n}</span>`).join('') || 'אין';
   let n = 0;
   const sec = (t, a, icon) => { const s = n + 1; n += a.length; return `<div class="sec"><h4><i>${ic(icon)}</i>${t}</h4><ol start="${s}">${a.map((x) => `<li>${x}</li>`).join('')}</ol></div>`; };
@@ -430,7 +431,8 @@ function sheetHTML(p) {
       <div>הכי קרוב: <b>${r.near.name}</b>${r.kind !== 'cash' ? ` · מחיר ${RATE[r.score(r.near)]}` : ''} <button class="pill" data-to="${r.near.id}">${ic('nav')}הצג</button></div>
       ${r.best.id !== r.near.id ? `<div style="margin-top:6px">הכי משתלם: <b>${r.best.name}</b> · מחיר ${RATE[r.score(r.best)]} <button class="pill" data-to="${r.best.id}">${ic('nav')}הצג</button></div>` : ''}</div>`).join('')}
       <div class="foot" style="margin-top:8px">לפי הפרק שבחרתם. המרחק נמדד על המפה הסכמטית, ולכן הוא בקירוב.${rts.some((r) => r.kind === 'car') ? ' אפשר למכור רכבים גם בכל Pay n Spray.' : ''}</div></div>
-    <p style="margin:14px 0 0">${p.how}</p>
+    ${p.group ? `<table class="buys grp"><thead><tr><th>${p.layer === 'rob' ? 'המקומות בנקודה' : 'פריט'}</th><th>שווי</th><th>אבטחה</th></tr></thead><tbody>${p.group.map((g) => `<tr><td>${g[0]}</td><td class="num">${g[1]}</td><td>${g[2]}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${p.how ? `<p style="margin:14px 0 0">${p.how}</p>` : ''}
     ${p.warn ? `<div class="warn">${ic('alert')}<span>${p.warn}</span></div>` : ''}
     <details class="guide"><summary>${ic('book')}המדריך המלא, שלב אחרי שלב<svg class="ico chev"><use href="#i-chev"/></svg></summary>
       ${sec('לפני שיוצאים', q.prep, 'pack')}${sec('איך מגיעים', q.go, 'route')}${sec('בשטח, שלב אחרי שלב', q.dodo, 'target')}${sec('יציאה, מכירה ושמירה על הכסף', q.out, 'exit')}
@@ -523,8 +525,12 @@ document.querySelector('.more').onclick = (e) => { e.preventDefault(); $('#listS
 /* ---------- אודות + גרסאות ---------- */
 const cnt = (c) => P.filter((p) => p.cat === c).length;
 $('#aboutCounts').innerHTML = [
-  `${cnt('stash')} מחבואים וכספות`, `${cnt('gang')} מבצעי כנופיות`, `${cnt('bank')} נקודות בנק עם 8 כספות`, `${DEST.filter((d) => d.layer === 'buyer').length} קונים ונקודות מסירה`, 'כספומט מאומת אחד, וכל בנק כנקודת הפקדה',
-  cnt('car') === 1 ? 'רכב יוקרה אחד למכירה' : `${cnt('car')} רכבי יוקרה למכירה`, cnt('glitch') === 1 ? 'גליץ\' כסף אחד שנבדק' : `${cnt('glitch')} גליצ'ים שנבדקו`, `${EXTRA.length} שיטות רווח בלי מיקום קבוע`
+  `${P.filter((p) => p.layer === 'stash').length} מחבואים ושלל חופשי, כולל גליץ' שנבדק`,
+  `${P.filter((p) => p.layer === 'ops' && p.cat === 'gang').length} מתחמי כנופיות`,
+  `${P.filter((p) => p.layer === 'rob').reduce((n, p) => n + (p.group ? p.group.length : 1), 0)} בנקים קטנים, משרדי הלוואות, חנויות תכשיטים ובתי משכון (${P.filter((p) => p.layer === 'rob').length} נקודות על המפה)`,
+  `${cnt('bank')} נקודות עם 8 כספות בנק גדולות, ורכב יוקרה אחד למכירה`,
+  `${DEST.filter((d) => d.layer === 'buyer').length} קונים ונקודות מסירה, וכספומט מאומת אחד`,
+  `${EXTRA.length} משימות ושיטות רווח בלי מיקום קבוע`
 ].map((t) => `<li>${t}</li>`).join('');
 $('#aboutSrc').innerHTML = Object.values(S).map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a></li>`).join('');
 $('#tl').innerHTML = CHANGELOG.map((c, i) => `<li class="${i === 0 ? 'cur' : ''}"><div class="vh"><span class="ver">${c.v}</span><span class="foot">${c.d.split('-').reverse().join('.')}</span>${i === 0 ? '<span class="badge">נוכחית</span>' : ''}</div>
