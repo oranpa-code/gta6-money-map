@@ -40,9 +40,21 @@ const vis = (p) => layersOn.has(p.layer)
 /* ---------- מצלמה: זום וגרירה ---------- */
 const box = $('#mapbox'), svg = $('#map'), sheet = $('#sheet');
 let W = 1, H = 1, cam = { x: 0, y: 0, w: 1000 }, fitW = 1000, lastPinW = 0;
-const MINW = 110;
+/* עולם המפה: מפת פלורידה = 1000×1000; "המפה שלי" = מידות הצילום בפיקסלים */
+const WORLD = { w: 1000, h: 1000 };
+let MINW = 30;
+let baseMode = store.get('vcsBase', 'fl'), myMap = null; // myMap = {url, w, h}
+let cal = store.get('vcsCal', null);           // {m:[a,b,c,d,e,f]} — המרה ממפת פלורידה לפיקסלים בצילום
+const pinFix = store.get('vcsPinFix', {});     // תיקוני מיקום ידניים לכל סיכה, רק במפה שלי
+const mine = () => baseMode === 'mine' && myMap && cal;
+/* מיקום נקודה בעולם הנוכחי */
+const at = (p) => {
+  if (!mine()) return { x: p.x, y: p.y };
+  if (pinFix[p.id]) return { x: pinFix[p.id][0], y: pinFix[p.id][1] };
+  const m = cal.m; return { x: m[0] * p.x + m[1] * p.y + m[2], y: m[3] * p.x + m[4] * p.y + m[5] };
+};
 const camH = (w = cam.w) => w * H / W;
-function fit() { return W / H >= 1 ? 1000 * W / H : 1000; }
+function fit() { return W / H >= WORLD.w / WORLD.h ? WORLD.h * W / H : WORLD.w; }
 /* גבולות: המפה לא בורחת, אבל מותר להזיז אותה מעבר לאזור שהכרטיסייה והסרגל מסתירים */
 function covered() {
   const open = sheet && sheet.classList.contains('open');
@@ -55,9 +67,10 @@ function clamp(c) {
   c.w = Math.min(Math.max(c.w, MINW), fitW);
   const h = camH(c.w), k = c.w / W, cv = covered();
   const fitX = (lo, hi) => lo > hi ? (lo + hi) / 2 : null;
-  const minX = -cv.l * k, maxX = 1000 - c.w, minY = -56 * k, maxY = 1000 - h + cv.b * k;
-  c.x = c.w >= 1000 && !cv.l ? (1000 - c.w) / 2 : (fitX(minX, maxX) ?? Math.min(Math.max(c.x, minX), maxX));
-  c.y = h >= 1000 + 56 * k && !cv.b ? (1000 - h) / 2 : (fitX(minY, maxY) ?? Math.min(Math.max(c.y, minY), maxY));
+  const WW = WORLD.w, WH = WORLD.h;
+  const minX = -cv.l * k, maxX = WW - c.w, minY = -56 * k, maxY = WH - h + cv.b * k;
+  c.x = c.w >= WW && !cv.l ? (WW - c.w) / 2 : (fitX(minX, maxX) ?? Math.min(Math.max(c.x, minX), maxX));
+  c.y = h >= WH + 56 * k && !cv.b ? (WH - h) / 2 : (fitX(minY, maxY) ?? Math.min(Math.max(c.y, minY), maxY));
   return c;
 }
 let raf = 0;
@@ -86,15 +99,18 @@ function animateTo(t, dur = 320) {
   anim = requestAnimationFrame(step);
 }
 /* תצוגת בית: בטלפון לאורך — היבשה ממלאת את הרוחב; אחרת — כל המפה */
-const home = () => { const w = W / H < 0.8 ? Math.min(fitW, 880) : fitW; return { x: 485 - w / 2, y: 520 - camH(w) / 2, w }; };
+const home = () => {
+  if (mine()) return { x: 0, y: 0, w: fitW };
+  const w = W / H < 0.8 ? Math.min(fitW, 640) : fitW; return { x: 440 - w / 2, y: 450 - camH(w) / 2, w };
+};
 const resetView = () => animateTo(home());
 const desk = () => innerWidth >= 900;
 /* מרכז נקודה באזור שהכרטיסייה לא מסתירה */
 function focusOn(pts, minZoom = 2.2) {
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const ps = pts.map(at), xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
   const sheetPx = desk() ? 440 : 0, freeW = W - sheetPx;
   const freeH = desk() ? H - 70 : H * 0.42;
-  const bw = Math.max(...xs) - Math.min(...xs) + 140, bh = Math.max(...ys) - Math.min(...ys) + 140;
+  const pad = fitW * 0.06, bw = Math.max(...xs) - Math.min(...xs) + pad, bh = Math.max(...ys) - Math.min(...ys) + pad;
   let w = pts.length > 1 ? Math.max(bw * W / freeW, bh * W / freeH) : Math.min(cam.w, fitW / minZoom);
   w = Math.min(Math.max(w, MINW), fitW);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
@@ -104,27 +120,29 @@ function focusOn(pts, minZoom = 2.2) {
   animateTo({ x: cx - sx * k, y: cy - sy * k, w });
 }
 
-/* ---------- מפה סטטית ---------- */
-const isl = [[640, 905, 34], [575, 925, 28], [510, 940, 30], [440, 950, 26], [370, 955, 22], [305, 958, 18]];
-const LAND = 'M60 90 L520 70 L900 90 L905 300 L860 420 L835 560 L820 680 L760 790 L690 860 L610 880 L540 840 L470 800 L420 720 L380 600 L340 480 L300 380 L230 330 L120 330 L60 300 Z';
-svg.innerHTML = `<defs>
-  <pattern id="w" width="44" height="44" patternUnits="userSpaceOnUse"><path d="M0 22q11-8 22 0t22 0" fill="none" stroke="var(--sea2)" stroke-width="2" opacity=".45"/></pattern>
-  <radialGradient id="glowSea" cx=".85" cy=".1" r=".9"><stop offset="0" stop-color="#ff4fa3" stop-opacity=".22"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></radialGradient>
-</defs>
-<rect x="-2000" y="-2000" width="5000" height="5000" fill="var(--sea)"/><rect x="-2000" y="-2000" width="5000" height="5000" fill="url(#w)"/><rect width="1000" height="1000" fill="url(#glowSea)"/>
-<path d="${LAND}" fill="var(--land2)" transform="translate(7 12)"/>
-<path d="${LAND}" fill="var(--land)" stroke="#ff4fa355" stroke-width="3"/>
-<path d="M420 560 Q520 500 640 560 Q700 640 660 740 Q560 800 470 760 Q410 680 420 560Z" fill="var(--swamp)"/>
-<ellipse cx="520" cy="700" rx="40" ry="22" fill="var(--sea2)"/>
-<path d="M660 430 L835 440 L825 690 L690 700 Q640 560 660 430Z" fill="var(--city)" opacity=".85"/>
-<g stroke="#ff7ab8" stroke-width="1.2" opacity=".3">${[470, 520, 570, 620, 670].map((y) => `<path d="M665 ${y}H830"/>`).join('')}${[700, 750, 800].map((x) => `<path d="M${x} 440V695"/>`).join('')}</g>
-<path d="M850 540 Q885 560 880 680 L862 690 Q870 600 845 545Z" fill="var(--land)" stroke="#3ee0d055" stroke-width="2"/>
-${isl.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.45}" fill="var(--land)"/>`).join('')}
-<path d="M640 905 Q520 960 305 958" fill="none" stroke="#ffa24a" stroke-width="2" stroke-dasharray="6 8" opacity=".55"/>
-<path d="M120 130 L320 120 L330 300 L130 310Z" fill="var(--city)" opacity=".6"/>
-${[['Port Gellhorn', 225, 108], ['Ambrosia', 570, 215], ['Mariana County', 395, 265], ['Grassrivers', 470, 625], ['Vice City', 745, 425], ['Hamlet', 580, 790], ['Leonida Keys', 440, 993]].map(([t, x, y]) => `<text class="rlabel" x="${x}" y="${y}" text-anchor="middle">${t}</text>`).join('')}
-<g id="routeG"></g><g id="pinsG"></g>`;
-const pinsG = $('#pinsG'), routeG = $('#routeG');
+/* אזורים בתוך Vice City — צפופים, ולכן מתקרבים אליהם יותר */
+const VCRX = /Vice City|Ocean Beach|Washington|Waxman|Downtown|Little Cuba|La Perle|Rockridge|Southside|Balsero|Peacock|Bayside|Shoreline|Tequesta|Decor|VCIA|Stockyard|שדה התעופה/;
+/* ---------- מפת בסיס ---------- */
+function drawBase() {
+  const B = BASEMAP;
+  const fl = `<defs>
+    <pattern id="w" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 11q5.5-4 11 0t11 0" fill="none" stroke="var(--sea2)" stroke-width="1.2" opacity=".45"/></pattern>
+    <radialGradient id="glowSea" cx=".8" cy=".7" r=".6"><stop offset="0" stop-color="#ff4fa3" stop-opacity=".2"/><stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/></radialGradient>
+    <clipPath id="landClip"><path d="${B.land}"/></clipPath>
+  </defs>
+  <rect x="-3000" y="-3000" width="7000" height="7000" fill="var(--sea)"/><rect x="-3000" y="-3000" width="7000" height="7000" fill="url(#w)"/><rect width="1000" height="1000" fill="url(#glowSea)"/>
+  <path d="${B.neighbors}" fill="var(--land2)" opacity=".8"/>
+  <path d="${B.land}" fill="var(--land2)" transform="translate(3 5)"/>
+  <path d="${B.land}" fill="var(--land)" stroke="#ff4fa366" stroke-width="1.6" stroke-linejoin="round"/>
+  <g clip-path="url(#landClip)"><path d="${B.glades}" fill="var(--swamp)"/><path d="${B.city}" fill="var(--city)" opacity=".85"/><path d="${B.pgcity}" fill="var(--city)" opacity=".7"/></g>
+  <path d="${B.beach}" fill="var(--land)" stroke="#3ee0d066" stroke-width="1"/>
+  <path d="${B.lake}" fill="var(--sea2)"/>`;
+  const my = mine() ? `<rect x="-${WORLD.w}" y="-${WORLD.h}" width="${WORLD.w * 3}" height="${WORLD.h * 3}" fill="#0d0518"/><image href="${myMap.url}" width="${WORLD.w}" height="${WORLD.h}" preserveAspectRatio="none"/>` : '';
+  svg.innerHTML = (mine() ? my : fl) + '<g id="lblG"></g><g id="routeG"></g><g id="pinsG"></g>';
+}
+drawBase();
+let pinsG = $('#pinsG'), routeG = $('#routeG'), lblG = $('#lblG');
+
 
 /* ---------- סיכות ---------- */
 function shapePath(kind, r) {
@@ -137,6 +155,7 @@ function shapePath(kind, r) {
 }
 function drawPins() {
   lastPinW = cam.w;
+  if (calibrating) { lblG.innerHTML = ''; routeG.innerHTML = ''; return; }
   const k = cam.w / W, r = 14 * k, zoomed = fitW / cam.w >= 2.2;
   const list = ALL.filter(vis).sort((a, b) => (a.layer === 'buyer' || a.layer === 'atm' ? -1 : 0) - (b.layer === 'buyer' || b.layer === 'atm' ? -1 : 0) || val(a) - val(b));
   const s = list.findIndex((p) => p.id === sel); if (s > -1) list.push(list.splice(s, 1)[0]);
@@ -144,7 +163,8 @@ function drawPins() {
   pinsG.innerHTML = list.map((p) => {
     const L = LAYER[p.layer], isDone = done.has(p.id), tgt = trip && trip.to === p.id;
     const gi = r * 1.15;
-    return `<g class="pin${sel === p.id ? ' sel' : ''}${isDone ? ' done' : ''}${tgt ? ' target' : ''}" data-id="${p.id}" transform="translate(${p.x} ${p.y})" style="color:${L.c}" tabindex="0" role="button" aria-label="${p.name}${p.min ? ', ' + amtTxt(p) : ''}${isDone ? ', בוצע' : ''}">
+    const q = at(p);
+    return `<g class="pin${sel === p.id ? ' sel' : ''}${isDone ? ' done' : ''}${tgt ? ' target' : ''}" data-id="${p.id}" transform="translate(${q.x} ${q.y})" style="color:${L.c}" tabindex="0" role="button" aria-label="${p.name}${p.min ? ', ' + amtTxt(p) : ''}${isDone ? ', בוצע' : ''}">
       <circle r="${22 * k}" fill="transparent"/>
       ${sel === p.id ? `<circle class="ring" r="${r * 1.9}"/>` : ''}
       ${tgt ? `<circle class="tring" r="${r * 1.6}" stroke-width="${3 * k}"/>` : ''}
@@ -154,13 +174,20 @@ function drawPins() {
       ${zoomed && p.min ? `<text class="val" y="${r * 2.55}" text-anchor="middle" style="font-size:${12 * k}px;stroke-width:${3 * k}px">${p.each ? '∞' : Math.round(val(p) / 1000) + 'K'}</text>` : ''}
     </g>`;
   }).join('');
-  drawRoute();
+  drawRoute(); drawLabels();
   const n = P.filter(vis).length;
-  $('#mapnote').innerHTML = `<b>${n}</b> מקומות · מפה סכמטית · זום ×${(fitW / cam.w).toFixed(1)}`;
+  $('#mapnote').innerHTML = `<b>${n}</b> מקומות · ${mine() ? 'המפה שלי' : 'פלורידה בסגנון Leonida'} · זום ×${(fitW / cam.w).toFixed(1)}`;
+}
+/* שמות אזורים ושכונות לפי רמת הזום, בגודל קבוע במסך */
+function drawLabels() {
+  if (mine()) { lblG.innerHTML = ''; return; }
+  const k = cam.w / W, z = fitW / cam.w;
+  lblG.innerHTML = BASEMAP.labels.filter((l) => l.lv === 1 ? z < 9 : l.lv === 2 ? z >= 2.2 : z >= 4).map((l) =>
+    `<text class="rl rl${l.lv}" x="${l.x}" y="${l.y}" text-anchor="middle" style="font-size:${(l.lv === 1 ? 19 : l.lv === 2 ? 15 : 13) * k}px;stroke-width:${3 * k}px">${l.t}</text>`).join('');
 }
 function drawRoute() {
   if (!trip) { routeG.innerHTML = ''; return; }
-  const a = byId(trip.from), b = byId(trip.to), k = cam.w / W;
+  const a = at(byId(trip.from)), b = at(byId(trip.to)), k = cam.w / W;
   routeG.innerHTML = `<path class="route" d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke-width="${3.5 * k}" stroke-dasharray="${8 * k} ${7 * k}"/>`;
 }
 
@@ -168,8 +195,9 @@ function drawRoute() {
 const ptrs = new Map();
 let gest = null, lastTap = { t: 0, x: 0, y: 0 };
 const rel = (e) => { const b = box.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+let tapHook = null;
 box.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.fab')) return;
+  if (e.target.closest('.fab, .basepop, .calbar')) return;
   try { box.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
   cancelAnimationFrame(anim);
   ptrs.set(e.pointerId, rel(e));
@@ -202,6 +230,7 @@ const endPtr = (e) => {
   const g = gest; gest = null;
   if (e.type === 'pointercancel' || g.moved > 8 || performance.now() - g.t > 450) return;
   // הקשה
+  if (tapHook) { const q = rel(e); tapHook(toUnits(q.x, q.y)); return; }
   const el = document.elementFromPoint(e.clientX, e.clientY), pin = el && el.closest && el.closest('.pin');
   if (pin) { select(pin.dataset.id); lastTap.t = 0; return; }
   const now = performance.now(), p = rel(e);
@@ -236,7 +265,8 @@ if (new URLSearchParams(location.search).has('render')) {
     const p = byId(id); sel = id; trip = null;
     for (const k of Object.keys(LAYER)) layersOn.add(k);
     maxCh = 9; hideDone = false; missing.clear(); done.clear();
-    const w = 560; cam = { x: p.x - w / 2, y: p.y - camH(w) / 2, w }; lastPinW = 0; apply();
+    const w = VCRX.test(p.area) ? 130 : 260;
+    cam = { x: p.x - w / 2, y: p.y - camH(w) / 2, w }; lastPinW = 0; apply();
     const k = cam.w / W, t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
     t.setAttribute('x', p.x); t.setAttribute('y', p.y - 34 * k); t.setAttribute('text-anchor', 'middle'); t.setAttribute('class', 'shotlbl');
     t.style.fontSize = 20 * k + 'px'; t.style.strokeWidth = 5 * k + 'px'; t.textContent = p.name; pinsG.appendChild(t);
@@ -427,6 +457,7 @@ function sheetHTML(p) {
       <button class="btn ${isDone ? 'done' : 'ok'}" id="shDone">${ic('check')}${isDone ? 'בוצע ✓ (ביטול)' : 'סמן כבוצע'}</button>
       <button class="btn alt" id="shNear"${rts.length ? '' : ' disabled'}>${ic('nav')}קונה / כספומט קרוב</button>
     </div>
+    ${mine() ? `<button class="btn alt" id="shFix" style="margin-top:8px;width:100%;justify-content:center">${ic('pin')}תקן את מיקום הסיכה במפה שלי</button>` : ''}
     <div class="near" id="near">${rts.map((r, i) => `<div style="margin-top:${i ? 10 : 0}px"><div class="foot">${r.why}:</div>
       <div>הכי קרוב: <b>${r.near.name}</b>${r.kind !== 'cash' ? ` · מחיר ${RATE[r.score(r.near)]}` : ''} <button class="pill" data-to="${r.near.id}">${ic('nav')}הצג</button></div>
       ${r.best.id !== r.near.id ? `<div style="margin-top:6px">הכי משתלם: <b>${r.best.name}</b> · מחיר ${RATE[r.score(r.best)]} <button class="pill" data-to="${r.best.id}">${ic('nav')}הצג</button></div>` : ''}</div>`).join('')}
@@ -449,13 +480,14 @@ function renderSheet() {
   const nb = $('#shNear');
   if (nb) nb.onclick = () => { const box2 = $('#near'); box2.classList.add('show'); const r = routesFor(p)[0]; if (r) showRoute(p, r.near); box2.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); };
   shbody.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => showRoute(p, byId(b.dataset.to)); });
+  const fx = $('#shFix'); if (fx) fx.onclick = () => startFix(p);
 }
 let sheetH = 0.55;
 function setSheetH(f) { sheetH = f; sheet.style.setProperty('--sh', (f * 100).toFixed(1) + 'dvh'); }
 function select(id) {
   sel = id; trip = null; setSheetH(0.55); renderSheet();
   sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
-  shbody.scrollTop = 0; drawPins(); focusOn([byId(id)]);
+  shbody.scrollTop = 0; drawPins(); const sp = byId(id); focusOn([sp], VCRX.test(sp.area) ? 6 : 2.5);
 }
 function closeSheet() {
   sel = null; trip = null; sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); drawPins();
@@ -473,7 +505,125 @@ function closeSheet() {
   };
   grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
 }
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && sel && lb.hidden && !drawer.classList.contains('open')) closeSheet(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#basePop').hidden) { toggleBase(false); return; } if (e.key === 'Escape' && sel && lb.hidden && !drawer.classList.contains('open')) closeSheet(); });
+
+
+/* ---------- "המפה שלי": צילום מסך פרטי, נשמר רק במכשיר ---------- */
+const idb = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((res, rej) => { try { const r = indexedDB.open('vcs', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } })); },
+  async get(k) { const d = await this.open(); return new Promise((res, rej) => { const q = d.transaction('files').objectStore('files').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async set(k, v) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  async del(k) { const d = await this.open(); return new Promise((res) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').delete(k); t.oncomplete = res; t.onerror = res; }); }
+};
+function setWorld(w, h) {
+  WORLD.w = w; WORLD.h = h; MINW = mine() ? Math.max(w, h) / 45 : 30;
+  fitW = fit(); drawBase(); pinsG = $('#pinsG'); routeG = $('#routeG'); lblG = $('#lblG');
+  cam = home(); lastPinW = 0; apply(); drawBaseMenu();
+}
+function useBase(mode) {
+  baseMode = mode; store.set('vcsBase', mode);
+  if (mine()) setWorld(myMap.w, myMap.h); else setWorld(1000, 1000);
+}
+async function loadMineFromDB() {
+  try {
+    const blob = await idb.get('mymap'); if (!blob) return false;
+    const bmp = await createImageBitmap(blob);
+    myMap = { url: URL.createObjectURL(blob), w: bmp.width, h: bmp.height }; bmp.close && bmp.close();
+    return true;
+  } catch (e) { return false; }
+}
+/* הקטנה לצילומים ענקיים (חוסך זיכרון בטלפון) */
+async function shrink(file) {
+  const bmp = await createImageBitmap(file), max = 3200, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob((b) => res(b || file), 'image/webp', 0.9));
+}
+const ANCH = [
+  ['b-down', 'Downtown Vice City'], ['june', 'מרכז Port Gellhorn'], ['atm-home', 'הבית של ג\'ייסון ב-Key Lento'],
+  ['sb-ambrosia', 'העיר Ambrosia'], ['b-ocean', 'Ocean Beach']
+];
+/* התאמה: 2 נקודות → הזזה+סיבוב+קנה מידה; 3 ומעלה → אפינית בריבועים פחותים */
+function solveCal(pairs) {
+  if (pairs.length === 2) {
+    const [[a, A], [b, B]] = pairs, dx = b.x - a.x, dy = b.y - a.y, DX = B.x - A.x, DY = B.y - A.y, d = dx * dx + dy * dy;
+    const c = (DX * dx + DY * dy) / d, sn = (DY * dx - DX * dy) / d;
+    return [c, -sn, A.x - c * a.x + sn * a.y, sn, c, A.y - sn * a.x - c * a.y];
+  }
+  const N = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], bx = [0, 0, 0], by = [0, 0, 0];
+  for (const [a, A] of pairs) { const v = [a.x, a.y, 1]; for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) N[i][j] += v[i] * v[j]; bx[i] += v[i] * A.x; by[i] += v[i] * A.y; } }
+  const sol = (M, r) => { const m = M.map((row, i) => [...row, r[i]]); for (let i = 0; i < 3; i++) { let piv = i; for (let k = i + 1; k < 3; k++) if (Math.abs(m[k][i]) > Math.abs(m[piv][i])) piv = k; [m[i], m[piv]] = [m[piv], m[i]]; for (let k = 0; k < 3; k++) if (k !== i) { const f = m[k][i] / m[i][i]; for (let j = i; j < 4; j++) m[k][j] -= f * m[i][j]; } } return m.map((row, i) => row[3] / row[i]); };
+  const X = sol(N, bx), Y = sol(N, by); return [...X, ...Y];
+}
+let calPairs = [], calI = 0, calibrating = false;
+function startCal() {
+  toggleBase(false); closeSheet(); baseMode = 'mine'; cal = cal || { m: [1, 0, 0, 0, 1, 0] };
+  calibrating = true; setWorld(myMap.w, myMap.h); calPairs = []; calI = 0;
+  pinsG.innerHTML = ''; $('#calBar').hidden = false; calStep();
+  tapHook = (u) => {
+    calPairs.push([byId(ANCH[calI][0]), u]);
+    pinsG.insertAdjacentHTML('beforeend', `<circle class="calpt" cx="${u.x}" cy="${u.y}" r="${cam.w / W * 7}" stroke-width="${cam.w / W * 2}"/>`);
+    calI++; calStep();
+  };
+}
+function calStep() {
+  $('#calDone').disabled = calPairs.length < 2;
+  if (calI >= ANCH.length) { $('#calMsg').innerHTML = `סימנתם <b>${calPairs.length}</b> נקודות. לחצו "סיום".`; return; }
+  $('#calMsg').innerHTML = `כיול ${calI + 1}/${ANCH.length}: הגדילו את הצילום ולחצו בדיוק על <b>${ANCH[calI][1]}</b>.${calPairs.length >= 2 ? ' (אפשר כבר לסיים — כל נקודה נוספת משפרת את הדיוק.)' : ''}`;
+}
+function endCal(save) {
+  tapHook = null; calibrating = false; $('#calBar').hidden = true;
+  if (save && calPairs.length >= 2) { cal = { m: solveCal(calPairs) }; store.set('vcsCal', cal); toast('המפה שלך כוילה. אם סיכה זזה — פתחו אותה ולחצו "תקן את מיקום הסיכה".'); }
+  else cal = store.get('vcsCal', null);
+  useBase(cal ? 'mine' : 'fl');
+}
+$('#calSkip').onclick = () => { calI++; calStep(); };
+$('#calDone').onclick = () => endCal(true);
+$('#calCancel').onclick = () => endCal(false);
+function startFix(p) {
+  closeSheet(); $('#calBar').hidden = false; $('#calDone').hidden = true; $('#calSkip').hidden = true;
+  $('#calMsg').innerHTML = `לחצו במפה על המיקום הנכון של <b>${p.name}</b>.`;
+  tapHook = (u) => {
+    pinFix[p.id] = [u.x, u.y]; store.set('vcsPinFix', pinFix);
+    tapHook = null; $('#calBar').hidden = true; $('#calDone').hidden = false; $('#calSkip').hidden = false;
+    lastPinW = 0; drawPins(); select(p.id);
+  };
+  $('#calCancel').onclick = () => { tapHook = null; $('#calBar').hidden = true; $('#calDone').hidden = false; $('#calSkip').hidden = false; $('#calCancel').onclick = () => endCal(false); };
+}
+/* תפריט בחירת המפה */
+function drawBaseMenu() {
+  const has = !!myMap;
+  document.querySelectorAll('[data-base]').forEach((b) => b.setAttribute('aria-checked', (b.dataset.base === 'mine') === mine()));
+  document.querySelector('[data-base="mine"]').disabled = !(has && cal);
+  $('#recal').hidden = $('#delMine').hidden = !has; $('#resetFix').hidden = !has || !Object.keys(pinFix).length;
+  $('#loadMine').lastChild.textContent = has ? 'החלף צילום' : 'טען צילום מפה';
+  $('#mineNote').textContent = has
+    ? (cal ? 'הצילום שמור רק במכשיר הזה, ולא עולה לשום מקום.' : 'הצילום נטען. נשאר לכייל אותו.')
+    : 'צלמו את המפה במשחק (Create ← צילום מסך), העבירו לטלפון והעלו כאן. הצילום נשמר רק במכשיר הזה.';
+}
+function toggleBase(o) { const pop = $('#basePop'), open = o === undefined ? pop.hidden : o; pop.hidden = !open; $('#baseBtn').setAttribute('aria-expanded', open); if (open) drawBaseMenu(); }
+$('#baseBtn').onclick = () => toggleBase();
+document.querySelectorAll('[data-base]').forEach((b) => { b.onclick = () => { if (b.disabled) return; useBase(b.dataset.base); toggleBase(false); }; });
+$('#loadMine').onclick = () => $('#mineFile').click();
+$('#mineFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const blob = await shrink(f); await idb.set('mymap', blob);
+    if (myMap) URL.revokeObjectURL(myMap.url);
+    await loadMineFromDB(); cal = null; store.set('vcsCal', null);
+    for (const k of Object.keys(pinFix)) delete pinFix[k]; store.set('vcsPinFix', pinFix);
+    startCal();
+  } catch (err) { toast('לא הצלחתי לשמור את הצילום במכשיר (אולי הדפדפן במצב פרטי).'); }
+};
+$('#recal').onclick = () => { for (const k of Object.keys(pinFix)) delete pinFix[k]; store.set('vcsPinFix', pinFix); startCal(); };
+$('#resetFix').onclick = () => { for (const k of Object.keys(pinFix)) delete pinFix[k]; store.set('vcsPinFix', pinFix); lastPinW = 0; drawPins(); drawBaseMenu(); };
+$('#delMine').onclick = async () => {
+  await idb.del('mymap').catch(() => {}); if (myMap) URL.revokeObjectURL(myMap.url);
+  myMap = null; cal = null; store.set('vcsCal', null); for (const k of Object.keys(pinFix)) delete pinFix[k]; store.set('vcsPinFix', pinFix);
+  useBase('fl'); toggleBase(false);
+};
+loadMineFromDB().then((ok) => { if (ok && baseMode === 'mine' && cal) setWorld(myMap.w, myMap.h); else if (baseMode === 'mine') { baseMode = 'fl'; } drawBaseMenu(); });
 
 /* ---------- סרגל פילטרים ---------- */
 function drawFilters() {

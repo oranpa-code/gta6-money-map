@@ -9,6 +9,7 @@ const CORE = [
   'manifest.webmanifest',
   'css/app.css',
   'js/version.js',
+  'js/basemap.js',
   'js/data.js',
   'js/app.js',
   'icons/icon-192.png',

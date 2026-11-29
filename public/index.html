@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="VC Secrets">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" type="image/png" href="icons/favicon-48.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -132,12 +132,32 @@
     <div class="mapbox" id="mapbox">
       <svg id="map" role="application" aria-label="מפה סכמטית של Leonida. גוררים להזזה, צובטים לזום."></svg>
       <div class="fab" id="fab">
+        <button class="fb" id="baseBtn" aria-label="בחירת מפה" aria-expanded="false"><svg class="ico lg"><use href="#i-layers"/></svg></button>
         <button class="fb" id="zin" aria-label="התקרבות"><svg class="ico lg"><use href="#i-plus"/></svg></button>
         <button class="fb" id="zout" aria-label="התרחקות"><svg class="ico lg"><use href="#i-minus"/></svg></button>
         <button class="fb" id="zreset" aria-label="מרכז מפה"><svg class="ico lg"><use href="#i-center"/></svg></button>
       </div>
       <div class="legend" id="legend"></div>
       <div class="mapnote" id="mapnote"></div>
+      <div class="basepop" id="basePop" hidden>
+        <div class="chl" style="font-size:24px">בחירת מפה</div>
+        <div class="seg" role="radiogroup">
+          <button role="radio" data-base="fl" aria-checked="true"><svg class="ico"><use href="#i-map"/></svg>פלורידה בסגנון Leonida</button>
+          <button role="radio" data-base="mine" aria-checked="false"><svg class="ico"><use href="#i-camera"/></svg>המפה שלי</button>
+        </div>
+        <p class="foot" id="mineNote" style="margin:10px 0"></p>
+        <div class="controls">
+          <button class="chip" id="loadMine"><svg class="ico"><use href="#i-download"/></svg>טען צילום מפה</button>
+          <button class="chip" id="recal" hidden><svg class="ico"><use href="#i-center"/></svg>כיול מחדש</button>
+          <button class="chip" id="resetFix" hidden><svg class="ico"><use href="#i-refresh"/></svg>אפס תיקוני סיכות</button>
+          <button class="chip" id="delMine" hidden><svg class="ico"><use href="#i-close"/></svg>מחק את המפה שלי</button>
+        </div>
+        <input type="file" id="mineFile" accept="image/*" hidden>
+      </div>
+      <div class="calbar" id="calBar" hidden>
+        <div id="calMsg"></div>
+        <div class="controls" style="margin-top:8px"><button class="chip" id="calSkip">דלג</button><button class="chip hotchip" id="calDone" disabled>סיום</button><button class="chip" id="calCancel">ביטול</button></div>
+      </div>
     </div>
 
     <!-- Bottom sheet -->
@@ -186,6 +206,10 @@
   <div class="card"><h3><svg class="ico lg"><use href="#i-download"/></svg>התקנה ושימוש בלי אינטרנט</h3>
     <p style="margin:0">באנדרואיד ובמחשב לוחצים "התקנה" בסרגל העליון. באייפון: כפתור השיתוף ב-Safari ← "הוספה למסך הבית". אחרי הפתיחה הראשונה האפליקציה עובדת גם בלי חיבור. כשיוצאת גרסה חדשה מופיעה הודעה.</p></div>
 
+  <div class="card"><h3><svg class="ico lg"><use href="#i-layers"/></svg>המפה</h3>
+    <p style="margin:0 0 8px"><b>פלורידה בסגנון Leonida:</b> מפה אמיתית של פלורידה מנתוני US Census Bureau (נחלת הכלל), עם פנהנדל דחוס ו-Vice City מוגדלת — כמו שהמשחק "מקצר" את המרחקים. כל מקום ממוקם לפי המקום האמיתי שהוא מבוסס עליו (למשל Little Cuba = Little Havana), ולכן המיקום בקירוב.</p>
+    <p style="margin:0"><b>המפה שלי:</b> טוענים צילום מסך של מפת המשחק (כפתור השכבות ליד הזום), מכיילים בכמה לחיצות, והסיכות עוברות אליו. אפשר לתקן כל סיכה בנפרד. הצילום נשמר רק במכשיר שלכם.</p></div>
+
   <div class="card"><h3><svg class="ico lg"><use href="#i-shield"/></svg>פרטיות</h3>
     <p style="margin:0">אין חשבון, אין שרת ואין מעקב. הפרק שבחרתם והנקודות שסימנתם נשמרים רק בדפדפן שלכם.</p></div>
 
@@ -219,6 +243,7 @@
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><span class="b"><button id="tok"></button><button class="x" id="tx">סגור</button></span></div>
 
 <script src="js/version.js"></script>
+<script src="js/basemap.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>

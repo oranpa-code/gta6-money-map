@@ -1,0 +1,13 @@
+{
+  "name": "vice-city-secrets-tools",
+  "private": true,
+  "description": "כלי בנייה בלבד — האפליקציה עצמה סטטית ב-public/",
+  "scripts": {
+    "build:map": "node tools/build-map.mjs",
+    "render:images": "python3 tools/render-map-images.py"
+  },
+  "devDependencies": {
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1"
+  }
+}

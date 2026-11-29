@@ -31,6 +31,14 @@ CLAUDE.md                כללי עבודה ועדכון גרסאות
 
 מאותו רגע כל `push` ל-`main` מעדכן את האתר תוך כדקה (לשונית **Actions** מראה את ההתקדמות).
 
+## אירוח פרטי (רק עם חשבון Google שלך)
+GitHub Pages בחשבון חינמי עובד רק עם ריפו ציבורי, ולכן לאירוח פרטי עוברים ל-Cloudflare Pages + Cloudflare Access (חינם עד 50 משתמשים):
+1. **ריפו פרטי:** GitHub ← Settings ← General ← Danger Zone ← Change visibility ← Private.
+2. **Cloudflare Pages:** dash.cloudflare.com ← Workers & Pages ← Create ← Pages ← Connect to Git ← בוחרים את הריפו (מאשרים ל-Cloudflare גישה אליו). Framework: None, Build command: ריק, Build output directory: `public`. מקבלים כתובת `<שם>.pages.dev`.
+3. **Cloudflare Access:** Zero Trust ← Settings ← Authentication ← Login methods ← Add ← Google (או One-time PIN לג'ימייל, בלי הגדרות נוספות).
+4. Zero Trust ← Access ← Applications ← Add ← Self-hosted ← Domain: `<שם>.pages.dev`. Policy: Allow ← Include ← Emails ← כתובת הג'ימייל שלך. Session duration: חודש (כדי שהאפליקציה בטלפון לא תבקש התחברות כל יום).
+5. כשהכל עובד: בגיטהאב Settings ← Pages ← Source: None, ולמחוק את `.github/workflows/pages.yml`.
+
 ## הרצה מקומית
 ```bash
 npx serve public
@@ -39,6 +47,7 @@ npx serve public
 > כל הנתיבים באפליקציה יחסיים, כך שהיא עובדת גם בתת-תיקייה (`/gta6-money-map/`) וגם בשורש של דומיין.
 
 ## עדכון התוכן
+- מיקום על המפה נגזר מ-`ll` (קואורדינטות המקום האמיתי). אחרי שינוי: `npm i && node tools/build-map.mjs`.
 - מקומות הכסף נמצאים במערך `P`, והקונים והכספומטים ב-`DEST`, שניהם ב-`public/js/data.js`. רשימת השדות המלאה נמצאת ב-`CLAUDE.md`.
 - **בכל עדכון:** מעלים גרסה ומוסיפים רשומה ב-`public/js/version.js` וב-`CHANGELOG.md` (פירוט ב-`CLAUDE.md`). העלאת הגרסה מרעננת את המטמון אצל כל המשתמשים ומציגה להם "מה חדש".
 
