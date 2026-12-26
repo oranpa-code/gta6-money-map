@@ -2,9 +2,14 @@
    בכל עדכון: מעלים את APP.version, מעדכנים את APP.date, ומוסיפים רשומה בראש CHANGELOG.
    גם ה-service worker קורא את הקובץ הזה, כך שהעלאת גרסה מרעננת את המטמון אצל כל המשתמשים.
    שיטת מספור: גדול.בינוני.קטן — גדול = שינוי מהותי במבנה/עיצוב, בינוני = יכולת חדשה, קטן = תיקון. */
-var APP = { name: 'Vice City Secrets', version: '4.0.0', date: '2026-11-29' };
+var APP = { name: 'Vice City Secrets', version: '4.1.0', date: '2026-12-26' };
 
 var CHANGELOG = [
+  { v: '4.1.0', d: '2026-12-26', t: 'כיול מדויק למפת Leonida', items: [
+    'כיול "המפה שלי" לפי 13 שמות שמודפסים על מפת Leonida: Port Gellhorn, Millport, Capri, Key Lento, VCIA, Ambrosia, Belville, Hamlet, Lake Leonida ועוד',
+    'תיקון מקומי: כל אזור מתיישר לפי נקודת הכיול הקרובה אליו, כך שגם מפה עם פריסה שונה מאוד מפלורידה מסתדרת',
+    'תיקון: סרגל הפילטרים מוסתר בזמן כיול ותיקון סיכה, כדי שלא יבלע לחיצות על המפה'
+  ]},
   { v: '4.0.0', d: '2026-11-29', t: 'מפה אמיתית + המפה שלך', items: [
     'מפת בסיס חדשה: פלורידה האמיתית (נתוני US Census) בעיוות בסגנון Leonida — פנהנדל דחוס ו-Vice City מוגדלת',
     'כל 65 הנקודות מוקמו מחדש לפי המקום האמיתי שהן מבוססות עליו (Little Cuba = Little Havana, Ocean Beach = South Beach, Port Gellhorn = Panama City ועוד)',

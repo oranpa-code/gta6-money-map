@@ -1,5 +1,10 @@
 # היסטוריית גרסאות — Vice City Secrets
 
+## 4.1.0 — 26.12.2026 · כיול מדויק למפת Leonida
+- כיול "המפה שלי" לפי 13 שמות שמודפסים על מפת Leonida: Port Gellhorn, Millport, Capri, Key Lento, VCIA, Ambrosia, Belville, Hamlet, Lake Leonida ועוד
+- תיקון מקומי: כל אזור מתיישר לפי נקודת הכיול הקרובה אליו, כך שגם מפה עם פריסה שונה מאוד מפלורידה מסתדרת
+- תיקון: סרגל הפילטרים מוסתר בזמן כיול ותיקון סיכה, כדי שלא יבלע לחיצות על המפה
+
 ## 4.0.0 — 29.11.2026 · מפה אמיתית + המפה שלך
 - מפת בסיס חדשה: פלורידה האמיתית (נתוני US Census) בעיוות בסגנון Leonida — פנהנדל דחוס ו-Vice City מוגדלת
 - כל 65 הנקודות מוקמו מחדש לפי המקום האמיתי שהן מבוססות עליו (Little Cuba = Little Havana, Ocean Beach = South Beach, Port Gellhorn = Panama City ועוד)

@@ -51,8 +51,18 @@ const mine = () => baseMode === 'mine' && myMap && cal;
 const at = (p) => {
   if (!mine()) return { x: p.x, y: p.y };
   if (pinFix[p.id]) return { x: pinFix[p.id][0], y: pinFix[p.id][1] };
-  const m = cal.m; return { x: m[0] * p.x + m[1] * p.y + m[2], y: m[3] * p.x + m[4] * p.y + m[5] };
+  return calMap(p.x, p.y);
 };
+/* אפינית + תיקון מקומי: כל נקודת כיול "מושכת" את הסיכות שסביבה (ממוצע משוקלל לפי מרחק) */
+function calMap(x, y) {
+  const m = cal.m; let X = m[0] * x + m[1] * y + m[2], Y = m[3] * x + m[4] * y + m[5];
+  if (cal.r && cal.r.length > 2) {
+    let sw = 0, dx = 0, dy = 0;
+    for (const [sx, sy, rx, ry] of cal.r) { const w = 1 / ((sx - x) ** 2 + (sy - y) ** 2 + 60); sw += w; dx += w * rx; dy += w * ry; }
+    X += dx / sw; Y += dy / sw;
+  }
+  return { x: X, y: Y };
+}
 const camH = (w = cam.w) => w * H / W;
 function fit() { return W / H >= WORLD.w / WORLD.h ? WORLD.h * W / H : WORLD.w; }
 /* גבולות: המפה לא בורחת, אבל מותר להזיז אותה מעבר לאזור שהכרטיסייה והסרגל מסתירים */
@@ -540,10 +550,14 @@ async function shrink(file) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise((res) => c.toBlob((b) => res(b || file), 'image/webp', 0.9));
 }
+/* נקודות כיול — שמות שמודפסים על מפת Leonida (מפת הפוסטר ומפת המשחק). מקור: נקודה שלנו (id) או תווית במפת הבסיס (lbl) */
 const ANCH = [
-  ['b-down', 'Downtown Vice City'], ['june', 'מרכז Port Gellhorn'], ['atm-home', 'הבית של ג\'ייסון ב-Key Lento'],
-  ['sb-ambrosia', 'העיר Ambrosia'], ['b-ocean', 'Ocean Beach']
+  { id: 'june', n: 'Port Gellhorn' }, { id: 'm7', n: 'Millport' }, { id: 'sb-capri', n: 'Capri' }, { id: 'sb-keylento', n: 'Key Lento' },
+  { id: 'b-vcia', n: 'VCIA (שדה התעופה)' }, { id: 'sb-ambrosia', n: 'Ambrosia' }, { id: 'sb-druthers', n: 'Belville' }, { id: 'pl-hamlet', n: 'Hamlet' },
+  { lbl: 'Lake Leonida', n: 'Lake Leonida (מרכז האגם)' }, { lbl: 'Grassrivers', n: 'Grassrivers' }, { id: 'j-waning', n: 'Waning Sands' },
+  { id: 'b-down', n: 'Downtown Vice City' }, { id: 'b-ocean', n: 'Ocean Beach / Vice Beach' }
 ];
+const anchorSrc = (a) => a.id ? byId(a.id) : BASEMAP.labels.find((l) => l.t === a.lbl);
 /* התאמה: 2 נקודות → הזזה+סיבוב+קנה מידה; 3 ומעלה → אפינית בריבועים פחותים */
 function solveCal(pairs) {
   if (pairs.length === 2) {
@@ -557,12 +571,14 @@ function solveCal(pairs) {
   const X = sol(N, bx), Y = sol(N, by); return [...X, ...Y];
 }
 let calPairs = [], calI = 0, calibrating = false;
+/* בזמן כיול/תיקון: מסתירים את סרגל הפילטרים כדי שלא יבלע לחיצות על המפה */
+const showCalBar = (on) => { $('#calBar').hidden = !on; $('#mapwrap').classList.toggle('picking', on); };
 function startCal() {
   toggleBase(false); closeSheet(); baseMode = 'mine'; cal = cal || { m: [1, 0, 0, 0, 1, 0] };
   calibrating = true; setWorld(myMap.w, myMap.h); calPairs = []; calI = 0;
-  pinsG.innerHTML = ''; $('#calBar').hidden = false; calStep();
+  pinsG.innerHTML = ''; showCalBar(true); calStep();
   tapHook = (u) => {
-    calPairs.push([byId(ANCH[calI][0]), u]);
+    const src = anchorSrc(ANCH[calI]); calPairs.push([{ x: src.x, y: src.y }, u]);
     pinsG.insertAdjacentHTML('beforeend', `<circle class="calpt" cx="${u.x}" cy="${u.y}" r="${cam.w / W * 7}" stroke-width="${cam.w / W * 2}"/>`);
     calI++; calStep();
   };
@@ -570,11 +586,14 @@ function startCal() {
 function calStep() {
   $('#calDone').disabled = calPairs.length < 2;
   if (calI >= ANCH.length) { $('#calMsg').innerHTML = `סימנתם <b>${calPairs.length}</b> נקודות. לחצו "סיום".`; return; }
-  $('#calMsg').innerHTML = `כיול ${calI + 1}/${ANCH.length}: הגדילו את הצילום ולחצו בדיוק על <b>${ANCH[calI][1]}</b>.${calPairs.length >= 2 ? ' (אפשר כבר לסיים — כל נקודה נוספת משפרת את הדיוק.)' : ''}`;
+  $('#calMsg').innerHTML = `כיול ${calI + 1}/${ANCH.length}: הגדילו ולחצו על השם <b>${ANCH[calI].n}</b> כפי שהוא מודפס על המפה. לא מופיע? "דלג". ${calPairs.length >= 3 ? `(סימנתם ${calPairs.length}. כל נקודה נוספת משפרת את הדיוק.)` : 'מומלץ לפחות 6 נקודות מפוזרות.'}`;
 }
 function endCal(save) {
-  tapHook = null; calibrating = false; $('#calBar').hidden = true;
-  if (save && calPairs.length >= 2) { cal = { m: solveCal(calPairs) }; store.set('vcsCal', cal); toast('המפה שלך כוילה. אם סיכה זזה — פתחו אותה ולחצו "תקן את מיקום הסיכה".'); }
+  tapHook = null; calibrating = false; showCalBar(false);
+  if (save && calPairs.length >= 2) {
+    const m = solveCal(calPairs);
+    const r = calPairs.map(([a, A]) => [a.x, a.y, A.x - (m[0] * a.x + m[1] * a.y + m[2]), A.y - (m[3] * a.x + m[4] * a.y + m[5])]);
+    cal = { m, r }; store.set('vcsCal', cal); toast('המפה שלך כוילה. אם סיכה זזה — פתחו אותה ולחצו "תקן את מיקום הסיכה".'); }
   else cal = store.get('vcsCal', null);
   useBase(cal ? 'mine' : 'fl');
 }
@@ -582,14 +601,14 @@ $('#calSkip').onclick = () => { calI++; calStep(); };
 $('#calDone').onclick = () => endCal(true);
 $('#calCancel').onclick = () => endCal(false);
 function startFix(p) {
-  closeSheet(); $('#calBar').hidden = false; $('#calDone').hidden = true; $('#calSkip').hidden = true;
+  closeSheet(); showCalBar(true); $('#calDone').hidden = true; $('#calSkip').hidden = true;
   $('#calMsg').innerHTML = `לחצו במפה על המיקום הנכון של <b>${p.name}</b>.`;
   tapHook = (u) => {
     pinFix[p.id] = [u.x, u.y]; store.set('vcsPinFix', pinFix);
-    tapHook = null; $('#calBar').hidden = true; $('#calDone').hidden = false; $('#calSkip').hidden = false;
+    tapHook = null; showCalBar(false); $('#calDone').hidden = false; $('#calSkip').hidden = false;
     lastPinW = 0; drawPins(); select(p.id);
   };
-  $('#calCancel').onclick = () => { tapHook = null; $('#calBar').hidden = true; $('#calDone').hidden = false; $('#calSkip').hidden = false; $('#calCancel').onclick = () => endCal(false); };
+  $('#calCancel').onclick = () => { tapHook = null; showCalBar(false); $('#calDone').hidden = false; $('#calSkip').hidden = false; $('#calCancel').onclick = () => endCal(false); };
 }
 /* תפריט בחירת המפה */
 function drawBaseMenu() {

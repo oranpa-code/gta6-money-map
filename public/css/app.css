@@ -332,3 +332,4 @@ main[data-view=main]{padding:0}
 .hotchip:disabled{opacity:.45}
 .calpt{fill:var(--sun);stroke:#140a26}
 @media(min-width:900px){.calbar{top:auto;bottom:16px;inset-inline:auto;inset-inline-end:16px;width:420px}}
+.picking .qbar,.picking .mapnote{display:none}
