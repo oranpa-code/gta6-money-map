@@ -44,14 +44,19 @@ let W = 1, H = 1, cam = { x: 0, y: 0, w: 1000 }, fitW = 1000, lastPinW = 0;
 const WORLD = { w: 1000, h: 1000 };
 let MINW = 30;
 let baseMode = store.get('vcsBase', 'fl'), myMap = null; // myMap = {url, w, h}
-let cal = store.get('vcsCal', null);           // {m:[a,b,c,d,e,f]} — המרה ממפת פלורידה לפיקסלים בצילום
+/* מיקום כל נקודה על מפת Leonida הרשמית נשמר בנתונים כ-gp (שבר מרוחב/גובה מפת הפוסטר 1652×2262).
+   cal = {poster:1} כשנטענה מפת הפוסטר עצמה, או {space:'gp', m, r} אחרי כיול ידני */
+const POSTER = { w: 1652, h: 2262 };
+let cal = store.get('vcsCal', null);
+if (cal && !cal.poster && cal.space !== 'gp') cal = null; // כיול ישן לפי מפת פלורידה — לא תקף יותר
 const pinFix = store.get('vcsPinFix', {});     // תיקוני מיקום ידניים לכל סיכה, רק במפה שלי
 const mine = () => baseMode === 'mine' && myMap && cal;
 /* מיקום נקודה בעולם הנוכחי */
 const at = (p) => {
   if (!mine()) return { x: p.x, y: p.y };
   if (pinFix[p.id]) return { x: pinFix[p.id][0], y: pinFix[p.id][1] };
-  return calMap(p.x, p.y);
+  if (cal.poster) return { x: p.gp[0] * WORLD.w, y: p.gp[1] * WORLD.h };
+  return calMap(p.gp[0] * POSTER.w, p.gp[1] * POSTER.h);
 };
 /* אפינית + תיקון מקומי: כל נקודת כיול "מושכת" את הסיכות שסביבה (ממוצע משוקלל לפי מרחק) */
 function calMap(x, y) {
@@ -551,13 +556,14 @@ async function shrink(file) {
   return new Promise((res) => c.toBlob((b) => res(b || file), 'image/webp', 0.9));
 }
 /* נקודות כיול — שמות שמודפסים על מפת Leonida (מפת הפוסטר ומפת המשחק). מקור: נקודה שלנו (id) או תווית במפת הבסיס (lbl) */
+/* נקודות כיול: שמות שמודפסים על מפת Leonida, ומיקומם על מפת הפוסטר (בפיקסלים של 1652×2262) */
 const ANCH = [
-  { id: 'june', n: 'Port Gellhorn' }, { id: 'm7', n: 'Millport' }, { id: 'sb-capri', n: 'Capri' }, { id: 'sb-keylento', n: 'Key Lento' },
-  { id: 'b-vcia', n: 'VCIA (שדה התעופה)' }, { id: 'sb-ambrosia', n: 'Ambrosia' }, { id: 'sb-druthers', n: 'Belville' }, { id: 'pl-hamlet', n: 'Hamlet' },
-  { lbl: 'Lake Leonida', n: 'Lake Leonida (מרכז האגם)' }, { lbl: 'Grassrivers', n: 'Grassrivers' }, { id: 'j-waning', n: 'Waning Sands' },
-  { id: 'b-down', n: 'Downtown Vice City' }, { id: 'b-ocean', n: 'Ocean Beach / Vice Beach' }
+  { n: 'Port Gellhorn', x: 500, y: 805 }, { n: 'Millport', x: 1089, y: 519 }, { n: 'Capri', x: 467, y: 1192 }, { n: 'Key Lento', x: 940, y: 1883 },
+  { n: 'VCIA (שדה התעופה)', x: 960, y: 1290 }, { n: 'Ambrosia', x: 917, y: 808 }, { n: 'Belville', x: 1086, y: 897 }, { n: 'Hamlet', x: 925, y: 1550 },
+  { n: 'Lake Leonida (מרכז האגם)', x: 1002, y: 710 }, { n: 'Grassrivers', x: 745, y: 1500 }, { n: 'Waning Sands', x: 1220, y: 730 },
+  { n: 'Downtown', x: 1159, y: 1209 }, { n: 'Vice Beach', x: 1407, y: 1107 }
 ];
-const anchorSrc = (a) => a.id ? byId(a.id) : BASEMAP.labels.find((l) => l.t === a.lbl);
+const anchorSrc = (a) => a;
 /* התאמה: 2 נקודות → הזזה+סיבוב+קנה מידה; 3 ומעלה → אפינית בריבועים פחותים */
 function solveCal(pairs) {
   if (pairs.length === 2) {
@@ -593,7 +599,7 @@ function endCal(save) {
   if (save && calPairs.length >= 2) {
     const m = solveCal(calPairs);
     const r = calPairs.map(([a, A]) => [a.x, a.y, A.x - (m[0] * a.x + m[1] * a.y + m[2]), A.y - (m[3] * a.x + m[4] * a.y + m[5])]);
-    cal = { m, r }; store.set('vcsCal', cal); toast('המפה שלך כוילה. אם סיכה זזה — פתחו אותה ולחצו "תקן את מיקום הסיכה".'); }
+    cal = { space: 'gp', m, r }; store.set('vcsCal', cal); toast('המפה שלך כוילה. אם סיכה זזה — פתחו אותה ולחצו "תקן את מיקום הסיכה".'); }
   else cal = store.get('vcsCal', null);
   useBase(cal ? 'mine' : 'fl');
 }
@@ -632,7 +638,10 @@ $('#mineFile').onchange = async (e) => {
     if (myMap) URL.revokeObjectURL(myMap.url);
     await loadMineFromDB(); cal = null; store.set('vcsCal', null);
     for (const k of Object.keys(pinFix)) delete pinFix[k]; store.set('vcsPinFix', pinFix);
-    startCal();
+    if (Math.abs(myMap.w / myMap.h - POSTER.w / POSTER.h) < 0.012) {
+      cal = { poster: 1 }; store.set('vcsCal', cal); toggleBase(false); useBase('mine');
+      toast('זוהתה מפת Leonida הרשמית — כל הסיכות כבר במקומן, בלי כיול.');
+    } else startCal();
   } catch (err) { toast('לא הצלחתי לשמור את הצילום במכשיר (אולי הדפדפן במצב פרטי).'); }
 };
 $('#recal').onclick = () => { for (const k of Object.keys(pinFix)) delete pinFix[k]; store.set('vcsPinFix', pinFix); startCal(); };
